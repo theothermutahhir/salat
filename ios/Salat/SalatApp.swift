@@ -79,7 +79,12 @@ struct SalatApp: App {
             }
         }
         state.backdate(since: day - 24)
-        state.set(.prayed, .fajr, on: day)
+        // Today: everything whose time has passed is prayed, so the open prayer is the one thing left.
+        if let moment = Moment(now: .now, schedule: PrayerCore.cache(now: .now, preferences: state.preferences, city: city)) {
+            for prayer in Prayer.allCases where PrayerLog.position(prayer, on: day) <= moment.lastEnded {
+                state.set(.prayed, prayer, on: day)
+            }
+        }
     }
     #endif
 
