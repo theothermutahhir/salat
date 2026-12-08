@@ -7,7 +7,7 @@ struct DayTimeline: View {
     let now: Date
     let zone: TimeZone
     let mark: (Prayer) -> Mark
-    let toggle: (Prayer) -> Void
+    let toggle: (PrayerWindow) -> Void
 
     private let perHour: CGFloat = 26
     private let minimum: CGFloat = 48
@@ -106,22 +106,22 @@ struct DayTimeline: View {
         .frame(height: layout.height, alignment: .top)
     }
 
-    private struct Mark: Identifiable {
+    private struct HourMark: Identifiable {
         let date: Date
         let y: CGFloat
         var id: Date { date }
     }
 
-    private func hourMarks(_ layout: Layout) -> [Mark] {
+    private func hourMarks(_ layout: Layout) -> [HourMark] {
         guard let first = layout.anchors.first?.date else { return [] }
         let midnight = Clock.calendar(in: zone).startOfDay(for: first)
-        var marks: [Mark] = []
+        var marks: [HourMark] = []
         for hour in stride(from: 0, through: 48, by: 3) {
             let date = midnight.addingTimeInterval(Double(hour) * 3600)
             guard let y = layout.y(for: date) else { continue }
             // Skip a label that would sit on top of the one before it.
             if let previous = marks.last, y - previous.y < 16 { continue }
-            marks.append(Mark(date: date, y: y))
+            marks.append(HourMark(date: date, y: y))
         }
         return marks
     }
@@ -144,7 +144,7 @@ struct DayTimeline: View {
         let times = [window.start, window.end].map { $0.map { Clock.time($0, in: zone) } ?? "—" }
 
         return Button {
-            toggle(window.prayer)
+            toggle(window)
         } label: {
             HStack(spacing: 10) {
                 Image(systemName: window.prayer.symbol)
