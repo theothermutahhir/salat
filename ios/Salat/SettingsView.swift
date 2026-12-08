@@ -65,12 +65,12 @@ struct SettingsView: View {
                     Toggle("Show tahajjud", isOn: $draft.tahajjud)
                     if draft.tahajjud {
                         Toggle("Remind me when it begins", isOn: $draft.tahajjudReminder)
-                        choice("Night measured", selection: $draft.night, values: NightSpan.allCases)
+                        choice("The night ends at", selection: $draft.night, values: NightSpan.allCases)
                     }
                 } header: {
                     Text("Tahajjud")
                 } footer: {
-                    Text("Shows the last third of the night. Tahajjud can be prayed any time after Isha; it never counts as missed.")
+                    Text(tahajjudNote)
                 }
                 Section("Qibla") {
                     Toggle("Show the qibla marker", isOn: Binding(get: { qibla != QiblaStyle.off.rawValue },
@@ -105,6 +105,17 @@ struct SettingsView: View {
         .sheet(isPresented: $selectsCity) {
             CityPicker(here: here) { draft.city = $0 }
         }
+    }
+
+    /// Says what the choice does, with tonight's time for the option picked.
+    private var tahajjudNote: String {
+        var note = "Shows the last third of the night. Tahajjud can be prayed any time after Isha; it never counts as missed."
+        guard draft.tahajjud, let city = draft.city,
+              let night = Tahajjud(now: .now, schedule: PrayerCore.cache(now: .now, preferences: draft, city: city), night: draft.night)
+        else { return note }
+        note += " The night starts at sunset. Counting it to Fajr is the more common way and starts the last third earlier; counting it to sunrise starts it later."
+        note += " With this choice it begins at \(Clock.time(night.start, in: city.timeZone)) tonight."
+        return note
     }
 
     private var reminderStatus: String {

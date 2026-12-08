@@ -109,8 +109,8 @@ enum NightSpan: Int32, PrayerChoice {
 
     var label: String {
         switch self {
-        case .toFajr: "Sunset to Fajr"
-        case .toSunrise: "Sunset to sunrise"
+        case .toFajr: "Fajr"
+        case .toSunrise: "Sunrise"
         }
     }
 }
