@@ -77,7 +77,9 @@ struct DayTimeline: View {
     var body: some View {
         let layout = self.layout
         ZStack(alignment: .topLeading) {
-            ForEach(hourMarks(layout)) { mark in
+            let present = layout.y(for: now)
+            // An hour label that would sit under the present time is left out.
+            ForEach(hourMarks(layout).filter { mark in present.map { abs($0 - mark.y) > 13 } ?? true }) { mark in
                 Text(hourLabel(mark.date))
                     .font(Theme.font(.caption2))
                     .monospacedDigit()
@@ -95,15 +97,18 @@ struct DayTimeline: View {
                     .offset(y: block.y)
             }
             if let y = layout.y(for: now) {
-                // The present, drawn across the whole day and over the prayers.
-                HStack(spacing: 0) {
-                    Circle().frame(width: 9, height: 9)
-                    Rectangle().frame(height: 2)
+                // The present: its time and a dot in the margin. The open row shows the rest by filling up.
+                HStack(spacing: 3) {
+                    Text(Clock.time(now, in: zone))
+                        .font(Theme.font(.caption2, weight: .semibold))
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    Circle().frame(width: 8, height: 8)
                 }
                 .foregroundStyle(Theme.nowLine)
-                .shadow(color: Theme.paper.opacity(0.9), radius: 1.5)
-                .frame(maxWidth: .infinity)
-                .offset(y: y - 4.5)
+                .frame(width: gutter - 3, alignment: .trailing)
+                .offset(y: y - 7)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
             }
@@ -174,7 +179,19 @@ struct DayTimeline: View {
             .padding(.horizontal, 14)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             .foregroundStyle(ink)
-            .background(fill, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .background {
+                // The part of an open prayer that has already passed is shaded, from the top down.
+                GeometryReader { proxy in
+                    ZStack(alignment: .top) {
+                        fill
+                        if open, !done, let start = window.start, let end = window.end, end > start {
+                            Color.black.opacity(0.3)
+                                .frame(height: proxy.size.height * min(1, max(0, now.timeIntervalSince(start) / end.timeIntervalSince(start))))
+                        }
+                    }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            }
             .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
         .buttonStyle(.plain)
