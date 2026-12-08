@@ -91,7 +91,7 @@ struct SettingsView: View {
                     Text("These change straight away, without Save.")
                 }
                 Section("Qibla") {
-                    Toggle("Show the qibla marker", isOn: Binding(get: { qibla != QiblaStyle.off.rawValue },
+                    Toggle("Show the qibla compass", isOn: Binding(get: { qibla != QiblaStyle.off.rawValue },
                                                                   set: { qibla = ($0 ? QiblaStyle.edge : .off).rawValue }))
                 }
                 Section {

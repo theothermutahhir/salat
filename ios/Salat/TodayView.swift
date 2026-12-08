@@ -15,6 +15,7 @@ struct TodayView: View {
     @State private var showsLocationNotice = false
     @State private var showsPause = false
     @AppStorage("introSeen") private var introSeen = false
+    @AppStorage(QiblaStyle.key) private var qibla = QiblaStyle.edge.rawValue
     @AppStorage(Look.backdropKey) private var backdrop = Look.Backdrop.plain.rawValue
     /// Set when launched for screenshots; names the screen to show.
     private static let demo = ProcessInfo.processInfo.environment["SALAT_DEMO"]
@@ -154,7 +155,8 @@ struct TodayView: View {
 
     private func header(city: City, now: Date, moment: Moment) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            HStack(alignment: .firstTextBaseline) {
+            HStack(spacing: 10) {
+              HStack(alignment: .firstTextBaseline) {
                 Text("Today").font(Theme.font(.largeTitle, weight: .semibold))
                 Spacer()
                 Text(city.name).font(Theme.font(.subheadline, weight: .medium))
@@ -166,6 +168,8 @@ struct TodayView: View {
                     }
                     .accessibilityLabel("You may be in another city")
                 }
+              }
+              if qibla != QiblaStyle.off.rawValue { QiblaCompass(city: city) }
             }
             Text("\(displayDate(now, in: city)) · \(state.log.count(on: moment.day)) of 5 prayed")
                 .font(Theme.font(.subheadline))

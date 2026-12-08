@@ -92,6 +92,15 @@ struct DayTimeline: View {
                     .offset(y: mark.y - 7)
                     .accessibilityHidden(true)
             }
+            // Hour lines behind the rows, as in a calendar's day view; they show in the gaps.
+            ForEach(hourLines(layout), id: \.self) { y in
+                Rectangle()
+                    .fill(Theme.muted.opacity(0.22))
+                    .frame(height: 1)
+                    .padding(.leading, gutter)
+                    .offset(y: y)
+                    .accessibilityHidden(true)
+            }
             ForEach(layout.blocks) { block in
                 row(block)
                     .frame(height: block.height)
@@ -121,7 +130,7 @@ struct DayTimeline: View {
 
     private func smallPattern(for prayer: Prayer) -> PatternStyle {
         var style = PatternStyle.of(prayer, day: 0)
-        style.tile *= 0.5
+        style.tile *= 0.9
         style.detail = min(style.detail, 1)
         style.band = 2.6
         return style
@@ -145,6 +154,12 @@ struct DayTimeline: View {
             marks.append(HourMark(date: date, y: y))
         }
         return marks
+    }
+
+    private func hourLines(_ layout: Layout) -> [CGFloat] {
+        guard let first = layout.anchors.first?.date else { return [] }
+        let midnight = Clock.calendar(in: zone).startOfDay(for: first)
+        return (0...48).compactMap { layout.y(for: midnight.addingTimeInterval(Double($0) * 3600)) }
     }
 
     private func hourLabel(_ date: Date) -> String {
@@ -196,10 +211,12 @@ struct DayTimeline: View {
                         PaneFill(tint: fill, shape: Rectangle(), strength: open && !done ? 0.8 : 0.5)
                         if open, !done, pattern != .off {
                             // The header's pattern for this prayer, smaller and faint.
-                            PatternBackground(style: smallPattern(for: window.prayer), color: .clear, strength: pattern.strength)
+                            PatternBackground(style: smallPattern(for: window.prayer), color: .clear, strength: pattern.strength, mono: true)
                         }
                         if open, !done, let start = window.start, let end = window.end, end > start {
-                            Color.black.opacity(0.3)
+                            // Lighten what is left and darken what has passed, so it shows on dark colours too.
+                            Color.white.opacity(0.14)
+                            Color.black.opacity(0.42)
                                 .frame(height: proxy.size.height * min(1, max(0, now.timeIntervalSince(start) / end.timeIntervalSince(start))))
                         }
                     }

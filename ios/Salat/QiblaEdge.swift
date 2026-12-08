@@ -12,112 +12,83 @@ enum Qibla {
     }
 }
 
-/// Whether the qibla marker is shown. Kept per device.
+/// Whether the qibla compass is shown. Kept per device.
 enum QiblaStyle: String {
+    /// Shown. The name is the stored value from when the marker ran along the edge.
     case edge
     case off
 
     static let key = "qiblaStyle"
 }
 
-/// Points to the qibla from the top of the screen.
-struct QiblaIndicator: View {
-    /// Degrees clockwise from the top of the device to the qibla.
-    let turn: Double
-    @AppStorage(QiblaStyle.key) private var stored = ""
+/// A small compass for the header. Its arrow points to the qibla and turns as
+/// the phone does. It is grey while the phone is not level, since the reading
+/// is poor then, and gold with a glow when the phone points at the qibla.
+struct QiblaCompass: View {
+    let city: City
+    @EnvironmentObject private var location: LocationWatcher
+    /// The arrow's angle, kept continuous so it never spins the long way round.
+    @State private var angle = 0.0
+    @State private var explains = false
 
-    /// The turn as -180...180: negative is to the left.
-    private var signed: Double {
-        let normal = (turn.truncatingRemainder(dividingBy: 360) + 360).truncatingRemainder(dividingBy: 360)
+    /// Degrees clockwise from the top of the phone to the qibla, -180...180.
+    private var turn: Double? {
+        guard let heading = location.heading else { return nil }
+        let normal = ((Qibla.bearing(from: city) - heading).truncatingRemainder(dividingBy: 360) + 360).truncatingRemainder(dividingBy: 360)
         return normal > 180 ? normal - 360 : normal
     }
 
     var body: some View {
-        let signed = self.signed
-        let facing = abs(signed) < 6
-        let style = QiblaStyle(rawValue: stored) ?? .edge
-        GeometryReader { proxy in
-            let insets = proxy.safeAreaInsets
-            let width = proxy.size.width + insets.leading + insets.trailing
-            ZStack(alignment: .topLeading) {
-                switch style {
-                case .edge: QiblaTopEdge(signed: signed, facing: facing, width: width, insets: insets)
-                case .off: EmptyView()
-                }
+        let turn = self.turn
+        let live = turn != nil && location.flat
+        let facing = live && abs(turn ?? 180) < 6
+        let color = !live ? Theme.muted.opacity(0.45) : facing ? Theme.sun : Theme.primary
+        Button {
+            explains = true
+        } label: {
+            ZStack {
+                Circle().fill(facing ? Theme.sun.opacity(0.18) : Theme.idle)
+                Circle().strokeBorder(color.opacity(live ? 0.9 : 1), lineWidth: facing ? 2.5 : 1.5)
+                // A mark at the top of the dial: the arrow meets it when you face the qibla.
+                Capsule().fill(color).frame(width: 2.5, height: 5).offset(y: -15)
+                Image(systemName: "location.north.fill")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(color)
+                    .rotationEffect(.degrees(live ? angle : 0))
             }
-            .frame(width: width, height: proxy.size.height + insets.top + insets.bottom, alignment: .topLeading)
-            .offset(x: -insets.leading, y: -insets.top)
+            .frame(width: 40, height: 40)
+            .shadow(color: Theme.sun.opacity(facing ? 0.85 : 0), radius: 9)
+            .animation(.easeOut(duration: 0.2), value: facing)
+            .animation(.easeOut(duration: 0.2), value: live)
         }
-        .ignoresSafeArea()
-        .allowsHitTesting(false)
-        .sensoryFeedback(.impact(weight: .light), trigger: facing) { _, now in now && style != .off }
-        .accessibilityElement()
+        .buttonStyle(.plain)
+        .popover(isPresented: $explains) {
+            Text(message(turn: turn, live: live, facing: facing))
+                .font(Theme.font(.subheadline))
+                .foregroundStyle(Theme.ink)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(width: 250, alignment: .leading)
+                .padding(16)
+                .presentationCompactAdaptation(.popover)
+        }
+        .onAppear { if let turn { angle = turn } }
+        .onChange(of: turn) { _, new in
+            guard let new else { return }
+            // Step by the shortest way from where the arrow is now.
+            let delta = (new - angle).truncatingRemainder(dividingBy: 360)
+            let shortest = delta > 180 ? delta - 360 : delta < -180 ? delta + 360 : delta
+            withAnimation(.interactiveSpring(response: 0.3, dampingFraction: 0.85)) { angle += shortest }
+        }
+        .sensoryFeedback(.impact(weight: .light), trigger: facing) { _, now in now }
         .accessibilityLabel("Qibla")
-        .accessibilityValue(facing ? "Straight ahead"
-                            : signed > 0 ? "\(Int(signed)) degrees to your right" : "\(Int(-signed)) degrees to your left")
-        .accessibilityHidden(style == .off)
+        .accessibilityValue(message(turn: turn, live: live, facing: facing))
     }
-}
 
-/// A chevron pointing left or right.
-private struct Chevron: Shape {
-    let right: Bool
-
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        let tip = right ? rect.maxX : rect.minX, tail = right ? rect.minX : rect.maxX
-        path.move(to: CGPoint(x: tail, y: rect.minY))
-        path.addLine(to: CGPoint(x: tip, y: rect.midY))
-        path.addLine(to: CGPoint(x: tail, y: rect.maxY))
-        return path
-    }
-}
-
-/// A bar that slides along the top edge while the qibla is ahead; centred
-/// means you are facing it. Further round than that, an arrow on that side of
-/// the screen says which way to turn, doubled when the qibla is behind you.
-///
-/// The bar hugs the very edge of the display. A Dynamic Island floats a
-/// little below that edge, so the bar passes above it. A notch is cut into
-/// the edge itself, so there the bar sits just below the notch.
-private struct QiblaTopEdge: View {
-    let signed: Double
-    let facing: Bool
-    let width: CGFloat
-    let insets: EdgeInsets
-
-    private let thickness: CGFloat = 5
-    private let ahead = 50.0
-
-    var body: some View {
-        // Phones with rounded displays have a home indicator; older ones are square.
-        let rounded = insets.bottom > 0
-        let notch = rounded && insets.top < 51
-        let corner: CGFloat = rounded ? 56 : 8
-        let top = (notch ? insets.top : 0) + thickness / 2 + 2
-        if abs(signed) <= ahead {
-            let span = width - 2 * corner - 64
-            Capsule()
-                .fill(Theme.sun)
-                .frame(width: 64, height: facing ? thickness + 2 : thickness)
-                .shadow(color: Theme.sun.opacity(facing ? 0.9 : 0), radius: 8)
-                .position(x: width / 2 + span / 2 * signed / ahead, y: top)
-        } else {
-            // Large, in the empty middle of the navigation bar, offset to the side to turn towards.
-            let right = signed > 0
-            let line = StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round)
-            HStack(spacing: 5) {
-                Chevron(right: right).stroke(Theme.sun, style: line).frame(width: 13, height: 28)
-                if abs(signed) > 150 {
-                    Chevron(right: right).stroke(Theme.sun.opacity(0.6), style: line).frame(width: 13, height: 28)
-                }
-            }
-            .environment(\.layoutDirection, right ? .rightToLeft : .leftToRight)
-            .padding(.horizontal, 7)
-            .padding(.vertical, 9)
-            .background(Theme.ink.opacity(0.82), in: Capsule())
-            .shadow(color: Theme.sun.opacity(0.5), radius: 6)
-            .position(x: width / 2 + (right ? 48 : -48), y: insets.top + 22)
-        }
+    private func message(turn: Double?, live: Bool, facing: Bool) -> String {
+        guard let turn else { return "This device has no compass reading right now." }
+        if !live { return "Hold the phone level, screen up, to find the qibla accurately." }
+        if facing { return "You are facing the qibla." }
+        return "The arrow points to the qibla: \(Int(abs(turn).rounded()))° to your \(turn > 0 ? "right" : "left")."
     }
 }

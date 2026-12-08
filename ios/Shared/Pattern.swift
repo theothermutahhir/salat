@@ -139,6 +139,8 @@ struct PatternBackground: View {
     var strength: Double = 0.3
     /// The colour of the stars and bands: white over a prayer's colour, darker over paper.
     var ink: Color = .white
+    /// One colour only: no blue fills or gold lines.
+    var mono = false
 
     var body: some View {
         Canvas(rendersAsynchronously: false) { context, size in
@@ -158,9 +160,9 @@ struct PatternBackground: View {
             var outline = large
             outline.addPath(small)
             context.fill(large, with: .color(ink.opacity(strength * 0.5)))
-            context.fill(small, with: .color(Theme.second.opacity(strength * 0.9)))
-            context.fill(hearts, with: .color(Theme.second.opacity(strength * 0.8)))
-            context.stroke(goldEchoes, with: .color(Theme.sun.opacity(min(1, strength * 1.3))), lineWidth: 1)
+            context.fill(small, with: .color((mono ? ink : Theme.second).opacity(strength * (mono ? 0.5 : 0.9))))
+            context.fill(hearts, with: .color((mono ? ink : Theme.second).opacity(strength * (mono ? 0.4 : 0.8))))
+            context.stroke(goldEchoes, with: .color((mono ? ink : Theme.sun).opacity(min(1, strength * 1.3))), lineWidth: 1)
             context.stroke(paleEchoes, with: .color(ink.opacity(min(1, strength * 1.3))), lineWidth: 1)
             if style.band > 0 {
                 // A pale band with a dark core reads as ribbons crossing.

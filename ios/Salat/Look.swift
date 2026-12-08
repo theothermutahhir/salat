@@ -64,7 +64,7 @@ struct Backdrop: View {
                     ZStack {
                         if choice == .tinted { Theme.color(for: prayer).opacity(0.16) }
                         PatternBackground(style: Self.style(for: prayer, day: moment?.day ?? 0), color: .clear,
-                                          strength: choice == .tinted ? 0.2 : 0.14, ink: Theme.primary)
+                                          strength: 0.13, ink: choice == .tinted ? Theme.color(for: prayer) : Theme.muted, mono: true)
                     }
                 }
             }
@@ -72,10 +72,10 @@ struct Backdrop: View {
         .ignoresSafeArea()
     }
 
-    /// Larger than in the header, and drawn as thin outlines so text over it stays easy to read.
+    /// Much larger than in the header so it repeats little, and drawn as thin outlines so text over it stays easy to read.
     private static func style(for prayer: Prayer, day: Int32) -> PatternStyle {
         var style = PatternStyle.of(prayer, day: day)
-        style.tile *= 1.3
+        style.tile *= 2.4
         style.band = 0
         return style
     }
