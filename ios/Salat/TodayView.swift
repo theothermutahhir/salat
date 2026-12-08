@@ -16,7 +16,6 @@ struct TodayView: View {
     @State private var showsPause = false
     @AppStorage("introSeen") private var introSeen = false
     @AppStorage(QiblaStyle.key) private var qibla = QiblaStyle.edge.rawValue
-    @AppStorage(Look.backdropKey) private var backdrop = Look.Backdrop.plain.rawValue
     /// Set when launched for screenshots; names the screen to show.
     private static let demo = ProcessInfo.processInfo.environment["SALAT_DEMO"]
 
@@ -39,7 +38,7 @@ struct TodayView: View {
                     .padding(.top, 70)
                 }
             }
-            .background { Backdrop(schedule: state.schedule) }
+            .background(Theme.paper)
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     if state.preferences.city != nil {
@@ -48,7 +47,7 @@ struct TodayView: View {
                     Button("Settings", systemImage: "gearshape") { showsSettings = true }
                 }
             }
-            .toolbarBackground(backdrop == Look.Backdrop.plain.rawValue ? AnyShapeStyle(Theme.paper) : AnyShapeStyle(.ultraThinMaterial), for: .navigationBar)
+            .toolbarBackground(Theme.paper, for: .navigationBar)
         }
         .tint(Theme.primary)
         .sheet(isPresented: $showsSettings) {
@@ -97,13 +96,12 @@ struct TodayView: View {
                 NowCard(moment: moment, now: now, zone: city.timeZone, paused: log.isPaused(moment.day),
                         isDone: { log.isDone($0.window.prayer, on: $0.day) },
                         toggle: { toggle($0.window, on: $0.day, now: now) })
-                // Above Fajr, where it falls in the night.
-                if state.preferences.tahajjud, let night = Tahajjud(now: now, schedule: schedule, night: state.preferences.night) {
-                    tahajjudRow(night, now: now, zone: city.timeZone)
-                }
+                // Tahajjud sits above Fajr, where it falls in the night.
+                let night = state.preferences.tahajjud ? Tahajjud(now: now, schedule: schedule, night: state.preferences.night) : nil
                 DayTimeline(windows: moment.today, now: now, zone: city.timeZone,
                             mark: { log.mark($0, on: moment.day) },
-                            set: { state.set($1, $0.prayer, on: moment.day) })
+                            set: { state.set($1, $0.prayer, on: moment.day) },
+                            lead: night.map { AnyView(tahajjudRow($0, now: now, zone: city.timeZone)) })
             }
             let side = VStack(alignment: .leading, spacing: 16) {
                 ConsistencyCard(log: log, standing: standing, since: state.since, latestStarted: moment.latestStarted,
@@ -156,7 +154,6 @@ struct TodayView: View {
     private func header(city: City, now: Date, moment: Moment) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 10) {
-              HStack(alignment: .firstTextBaseline) {
                 Text("Today").font(Theme.font(.largeTitle, weight: .semibold))
                 Spacer()
                 Text(city.name).font(Theme.font(.subheadline, weight: .medium))
@@ -168,8 +165,7 @@ struct TodayView: View {
                     }
                     .accessibilityLabel("You may be in another city")
                 }
-              }
-              if qibla != QiblaStyle.off.rawValue { QiblaCompass(city: city) }
+                if qibla != QiblaStyle.off.rawValue { QiblaCompass(city: city) }
             }
             Text("\(displayDate(now, in: city)) · \(state.log.count(on: moment.day)) of 5 prayed")
                 .font(Theme.font(.subheadline))
@@ -195,7 +191,7 @@ struct TodayView: View {
         }
         .padding(14)
         .foregroundStyle(Theme.ink)
-        .pane(Theme.idle, radius: 16)
+        .background(Theme.idle, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     /// An extra, kept apart from the five prayers: it can be ticked but never missed.

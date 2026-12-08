@@ -3,14 +3,14 @@ import SwiftUI
 /// The day drawn to scale: each prayer window is as tall as it is long, and a
 /// marker shows the present, so the time left is something you can see.
 struct DayTimeline: View {
-    @AppStorage(Look.rowKey) private var storedPattern = Look.RowPattern.subtle.rawValue
-    private var pattern: Look.RowPattern { Look.RowPattern(rawValue: storedPattern) ?? .subtle }
     let windows: [PrayerWindow]
     let now: Date
     let zone: TimeZone
     let mark: (Prayer) -> Mark
     /// Records a prayer as prayed on time, made up later, or not prayed.
     let set: (PrayerWindow, Mark) -> Void
+    /// A row shown above the day, such as tahajjud before Fajr.
+    var lead: AnyView? = nil
 
     @State private var asking: PrayerWindow?
 
@@ -18,6 +18,9 @@ struct DayTimeline: View {
     private let minimum: CGFloat = 48
     private let gap: CGFloat = 4
     private let gutter: CGFloat = 46
+    private let leadHeight: CGFloat = 58
+    /// Room between the leading row and the day, where the hour lines carry on.
+    private let leadGap: CGFloat = 30
 
     private struct Block: Identifiable {
         let window: PrayerWindow
@@ -78,6 +81,7 @@ struct DayTimeline: View {
 
     var body: some View {
         let layout = self.layout
+        let shift = lead == nil ? 0 : leadHeight + leadGap
         ZStack(alignment: .topLeading) {
             let present = layout.y(for: now)
             // An hour label that would sit under the present time is left out.
@@ -93,7 +97,7 @@ struct DayTimeline: View {
                     .accessibilityHidden(true)
             }
             // Hour lines behind the rows, as in a calendar's day view; they show in the gaps.
-            ForEach(hourLines(layout), id: \.self) { y in
+            ForEach(hourLines(layout, above: lead == nil ? 0 : leadGap), id: \.self) { y in
                 Rectangle()
                     .fill(Theme.muted.opacity(0.22))
                     .frame(height: 1)
@@ -126,14 +130,8 @@ struct DayTimeline: View {
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
         .frame(height: layout.height, alignment: .top)
-    }
-
-    private func smallPattern(for prayer: Prayer) -> PatternStyle {
-        var style = PatternStyle.of(prayer, day: 0)
-        style.tile *= 0.9
-        style.detail = min(style.detail, 1)
-        style.band = 2.6
-        return style
+        .padding(.top, shift)
+        .overlay(alignment: .top) { lead?.frame(height: leadHeight) }
     }
 
     private struct HourMark: Identifiable {
@@ -156,10 +154,15 @@ struct DayTimeline: View {
         return marks
     }
 
-    private func hourLines(_ layout: Layout) -> [CGFloat] {
+    /// Heights of the hour lines. With room above the day they carry on upwards at the same spacing.
+    private func hourLines(_ layout: Layout, above: CGFloat) -> [CGFloat] {
         guard let first = layout.anchors.first?.date else { return [] }
         let midnight = Clock.calendar(in: zone).startOfDay(for: first)
-        return (0...48).compactMap { layout.y(for: midnight.addingTimeInterval(Double($0) * 3600)) }
+        var lines = (0...48).compactMap { layout.y(for: midnight.addingTimeInterval(Double($0) * 3600)) }
+        if above > 0, var y = lines.first {
+            while y - perHour > 4 - above { y -= perHour; lines.insert(y, at: 0) }
+        }
+        return lines
     }
 
     private func hourLabel(_ date: Date) -> String {
@@ -208,11 +211,7 @@ struct DayTimeline: View {
                 // The part of an open prayer that has already passed is shaded, from the top down.
                 GeometryReader { proxy in
                     ZStack(alignment: .top) {
-                        PaneFill(tint: fill, shape: Rectangle(), strength: open && !done ? 0.8 : 0.5)
-                        if open, !done, pattern != .off {
-                            // The header's pattern for this prayer, smaller and faint.
-                            PatternBackground(style: smallPattern(for: window.prayer), color: .clear, strength: pattern.strength, mono: true)
-                        }
+                        fill
                         if open, !done, let start = window.start, let end = window.end, end > start {
                             // Lighten what is left and darken what has passed, so it shows on dark colours too.
                             Color.white.opacity(0.14)
