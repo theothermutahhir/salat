@@ -35,10 +35,12 @@ On Linux, `./scripts/test-linux.sh` tests the Odin core and its C interface. It 
 
 ## TestFlight from GitHub Actions
 
-1. In App Store Connect, create the app record for your bundle id, and an API key with the Admin role (Users and Access, Integrations).
+1. In App Store Connect, create an API key with the Admin role (Users and Access, Integrations), and choose a bundle id you own, such as `com.example.salat`.
 2. From a checkout, with the GitHub CLI signed in, run `scripts/signing-setup.sh AuthKey_XXXX.p8 KEY_ID ISSUER_ID TEAM_ID BUNDLE_ID`. It makes one distribution certificate and stores it with the key as secrets of the repository's `testflight` environment. Every build reuses that certificate.
-3. Run the **testflight** workflow with **register** ticked. Xcode registers the App IDs, the App Group and the iCloud container. Later runs leave it unticked.
-4. Circles need the CloudKit schema in the production environment: in the CloudKit Console, open the container, import `ios/cloudkit-schema.ckdb` into Development, then choose Deploy Schema Changes.
+3. Run the **testflight** workflow once with **register** ticked and **upload** unticked. Xcode registers the App IDs, the App Group and the iCloud container, and the run checks that the app signs.
+4. In App Store Connect, create the app record and pick the bundle id that step 3 registered.
+5. Run the **testflight** workflow again with the defaults. The build appears in TestFlight.
+6. Circles need the CloudKit schema in the production environment: in the CloudKit Console, open the container, import `ios/cloudkit-schema.ckdb` into Development, then choose Deploy Schema Changes.
 
 The **ci** workflow builds the app for the simulator on every push, and **iOS simulator preview** uploads a screenshot and the simulator app.
 

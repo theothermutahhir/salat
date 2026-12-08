@@ -75,9 +75,11 @@ struct DayTimeline: View {
         let layout = self.layout
         ZStack(alignment: .topLeading) {
             ForEach(hourMarks(layout)) { mark in
-                Text(Clock.time(mark.date, in: zone))
+                Text(hourLabel(mark.date))
                     .font(.caption2)
                     .monospacedDigit()
+                    .lineLimit(1)
+                    .fixedSize()
                     .foregroundStyle(Theme.muted)
                     .frame(width: gutter - 8, alignment: .leading)
                     .offset(y: mark.y - 7)
@@ -124,6 +126,12 @@ struct DayTimeline: View {
         return marks
     }
 
+    private func hourLabel(_ date: Date) -> String {
+        var style = Date.FormatStyle().hour()
+        style.timeZone = zone
+        return date.formatted(style)
+    }
+
     private func row(_ block: Block) -> some View {
         let window = block.window
         let done = isDone(window.prayer)
@@ -162,7 +170,8 @@ struct DayTimeline: View {
             .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
         .buttonStyle(.plain)
-        .disabled(upcoming && !done)
+        // Not .disabled, which would grey the row out further.
+        .allowsHitTesting(!upcoming || done)
         .sensoryFeedback(.success, trigger: done)
         .accessibilityLabel("\(window.prayer.name)\(open ? ", open now" : "")")
         .accessibilityValue("\(done ? "Done. " : "")\(times[0]) to \(times[1])")

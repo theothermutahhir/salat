@@ -12,6 +12,10 @@ on:
         description: First run, or after adding a capability. Lets Xcode register the App IDs, App Group and iCloud container.
         type: boolean
         default: false
+      upload:
+        description: Upload to TestFlight. Untick for the very first run, before the app record exists in App Store Connect.
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -79,7 +83,7 @@ jobs:
       - name: Make provisioning profiles
         run: scripts/asc.rb profiles
 
-      - name: Archive and upload
+      - name: Archive
         working-directory: ios
         run: |
           set -euo pipefail
@@ -89,6 +93,12 @@ jobs:
             SALAT_BUNDLE_ID="$BUNDLE_ID" CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
             SALAT_PROFILE_APP="Salat App Store" SALAT_PROFILE_WIDGET="Salat Widget App Store" \
             SALAT_PROFILE_WATCH="Salat Watch App Store"
+
+      - name: Upload to TestFlight
+        if: ${{ inputs.upload }}
+        working-directory: ios
+        run: |
+          set -euo pipefail
           cat > build/ExportOptions.plist <<PLIST
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

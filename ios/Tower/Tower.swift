@@ -56,8 +56,10 @@ struct TowerCard: View {
             if let current = TowerMilestone.current(for: total) {
                 TowerPhoto(landmark: current)
                     .frame(height: 150)
-                    .overlay(alignment: .bottomLeading) {
+                    .overlay {
                         LinearGradient(colors: [.clear, .black.opacity(0.8)], startPoint: .center, endPoint: .bottom)
+                    }
+                    .overlay(alignment: .bottomLeading) {
                         Text(current.name)
                             .font(Theme.serif(.title3, weight: .semibold))
                             .foregroundStyle(.white)
