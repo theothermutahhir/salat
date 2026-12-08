@@ -14,6 +14,7 @@ struct TodayView: View {
     @State private var showsQaza = false
     @State private var showsLocationNotice = false
     @State private var showsPause = false
+    @AppStorage("introSeen") private var introSeen = false
 
     var body: some View {
         NavigationStack {
@@ -56,6 +57,19 @@ struct TodayView: View {
                 updated.city = city
                 save(updated)
             }
+            .tint(Theme.primary)
+        }
+        .fullScreenCover(isPresented: Binding(get: { !introSeen && ProcessInfo.processInfo.environment["SALAT_DEMO"] == nil },
+                                              set: { if !$0 { introSeen = true } })) {
+            IntroView(hasCity: state.preferences.city != nil) { city in
+                if let city {
+                    var updated = state.preferences
+                    updated.city = city
+                    save(updated)
+                }
+                introSeen = true
+            }
+            .environmentObject(location)
             .tint(Theme.primary)
         }
         .sheet(isPresented: $showsCircle) {

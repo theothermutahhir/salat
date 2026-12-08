@@ -50,12 +50,17 @@ final class CircleStore: ObservableObject {
 
     private static let prefix = "circle-"
     private static let memberType = "Member"
-    /// Nil when nobody is signed in to iCloud on this device.
+    /// Nil in the simulator builds made without signing, which have no iCloud entitlement.
     private var container: CKContainer? {
-        guard let id = Bundle.main.object(forInfoDictionaryKey: "SalatCloudContainer") as? String, !id.isEmpty,
-              FileManager.default.ubiquityIdentityToken != nil else { return nil }
+        #if targetEnvironment(simulator)
+        return nil
+        #else
+        guard let id = Bundle.main.object(forInfoDictionaryKey: "SalatCloudContainer") as? String, !id.isEmpty else { return nil }
         return CKContainer(identifier: id)
+        #endif
     }
+    /// Why this person's line could not be written to a circle, when it could not.
+    @Published private(set) var publishProblem: String?
     private var mine: Mine?
     private var published: Mine?
 
@@ -106,12 +111,19 @@ final class CircleStore: ObservableObject {
             record["total"] = Int64(value.total)
             do {
                 let result = try await database.modifyRecords(saving: [record], deleting: [], savePolicy: .allKeys)
-                if case .failure = result.saveResults[record.recordID] { failed = true }
+                if case .failure(let error) = result.saveResults[record.recordID] {
+                    failed = true
+                    publishProblem = Self.detail(error)
+                }
             } catch {
                 failed = true
+                publishProblem = Self.detail(error)
             }
         }
-        if !failed { published = value }
+        if !failed {
+            published = value
+            publishProblem = nil
+        }
     }
 
     /// Makes a circle and returns the link to send to people.
@@ -192,8 +204,15 @@ final class CircleStore: ObservableObject {
         case .networkUnavailable, .networkFailure: "Circles need an internet connection."
         case .notAuthenticated: "Sign in to iCloud in Settings to use circles."
         case .quotaExceeded: "Your iCloud storage is full."
-        default: "Circles are unavailable right now. Try again later."
+        default: "Circles are unavailable right now. Try again later. (\(detail(error)))"
         }
+    }
+
+    /// The error's code, to quote when reporting a problem.
+    static func detail(_ error: Error) -> String {
+        let ck = error as? CKError
+        let partial = ck?.partialErrorsByItemID?.values.first.map { " / \(($0 as NSError).code)" } ?? ""
+        return "iCloud error \((error as NSError).code)\(partial)"
     }
 }
 
@@ -204,7 +223,7 @@ struct CircleSheet: View {
     @State private var name = ""
     @State private var title = "Family"
     @State private var working = false
-    @State private var failed = false
+    @State private var failed: String?
     @State private var leaving: PrayerCircle?
 
     var body: some View {
@@ -224,7 +243,17 @@ struct CircleSheet: View {
                     }
                     ForEach(circles.circles) { circle in
                         Section(circle.title) {
-                            LabeledContent("People", value: "\(circle.members.count)")
+                            if circle.members.isEmpty {
+                                Text("Nobody is in this circle yet.").foregroundStyle(.secondary)
+                            }
+                            ForEach(circle.members) { member in
+                                LabeledContent(member.id == state.memberID ? "\(member.name) (you)" : member.name) {
+                                    PrayerDots(mask: member.mask)
+                                }
+                            }
+                            if let problem = circles.publishProblem {
+                                Text("Your progress could not be sent. \(problem)").font(.footnote).foregroundStyle(.secondary)
+                            }
                             if let url = circle.url {
                                 ShareLink(item: url, message: Text("Join my prayer circle in Salat with ADHD")) {
                                     Label("Invite with a link", systemImage: "person.badge.plus")
@@ -242,8 +271,8 @@ struct CircleSheet: View {
                         }
                         .disabled(working || title.trimmingCharacters(in: .whitespaces).isEmpty
                                   || name.trimmingCharacters(in: .whitespaces).isEmpty)
-                        if failed {
-                            Text("The circle could not be created. Check your connection and try again.")
+                        if let failed {
+                            Text("The circle could not be created. Check your connection and try again. (\(failed))")
                                 .font(.footnote)
                                 .foregroundStyle(.secondary)
                         }
@@ -278,12 +307,12 @@ struct CircleSheet: View {
     private func create() {
         state.save(name: name)
         working = true
-        failed = false
+        failed = nil
         Task {
             do {
                 _ = try await circles.create(title: title.trimmingCharacters(in: .whitespaces))
             } catch {
-                failed = true
+                failed = CircleStore.detail(error)
             }
             working = false
         }

@@ -21,19 +21,49 @@ final class LocationWatcher: NSObject, ObservableObject, CLLocationManagerDelega
         manager.desiredAccuracy = kCLLocationAccuracyKilometer
     }
 
+    enum Access { case undecided, allowed, refused }
+
+    /// Whether the person has answered the system's location question.
+    @Published private(set) var access = Access.undecided
+    /// True while a position has been asked for and not yet turned into a city.
+    @Published private(set) var locating = false
+
+    /// Compares the device's position with the saved city. Never shows the
+    /// system's permission question: that is only asked from `ask()`.
     func check(against city: City?) {
         self.city = city
-        guard city != nil else { return }
-        switch manager.authorizationStatus {
-        case .notDetermined: manager.requestWhenInUseAuthorization()
-        case .authorizedWhenInUse, .authorizedAlways: manager.requestLocation()
-        default: elsewhere = nil
+        updateAccess()
+        if access == .allowed { locate() } else { elsewhere = nil }
+    }
+
+    /// Asks for permission if needed, then for the position.
+    func ask() {
+        updateAccess()
+        switch access {
+        case .undecided: manager.requestWhenInUseAuthorization()
+        case .allowed: locate()
+        case .refused: break
+        }
+    }
+
+    private func locate() {
+        locating = true
+        manager.requestLocation()
+    }
+
+    private func updateAccess() {
+        access = switch manager.authorizationStatus {
+        case .notDetermined: .undecided
+        case .authorizedWhenInUse, .authorizedAlways: .allowed
+        default: .refused
         }
     }
 
     nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
-        let status = manager.authorizationStatus
-        if status == .authorizedWhenInUse || status == .authorizedAlways { manager.requestLocation() }
+        Task { @MainActor in
+            self.updateAccess()
+            if self.access == .allowed { self.locate() }
+        }
     }
 
     nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
@@ -41,11 +71,13 @@ final class LocationWatcher: NSObject, ObservableObject, CLLocationManagerDelega
         Task { @MainActor in await self.resolve(location) }
     }
 
-    nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {}
+    nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+        Task { @MainActor in self.locating = false }
+    }
 
     private func resolve(_ location: CLLocation) async {
-        guard let city else { return }
-        let far = location.distance(from: CLLocation(latitude: city.latitude, longitude: city.longitude)) > limit
+        defer { locating = false }
+        let far = city.map { location.distance(from: CLLocation(latitude: $0.latitude, longitude: $0.longitude)) > limit } ?? false
         guard let place = try? await geocoder.reverseGeocodeLocation(location).first,
               let name = place.locality ?? place.name, let zone = place.timeZone else {
             if !far { elsewhere = nil }
