@@ -117,6 +117,14 @@ struct DayTimeline: View {
         .frame(height: layout.height, alignment: .top)
     }
 
+    private func smallPattern(for prayer: Prayer) -> PatternStyle {
+        var style = PatternStyle.of(prayer, day: 0)
+        style.tile *= 0.5
+        style.detail = min(style.detail, 1)
+        style.band = 2.6
+        return style
+    }
+
     private struct HourMark: Identifiable {
         let date: Date
         let y: CGFloat
@@ -183,7 +191,12 @@ struct DayTimeline: View {
                 // The part of an open prayer that has already passed is shaded, from the top down.
                 GeometryReader { proxy in
                     ZStack(alignment: .top) {
-                        fill
+                        if open, !done {
+                            // The header's pattern for this prayer, at a smaller scale.
+                            PatternBackground(style: smallPattern(for: window.prayer), color: fill, strength: 0.22)
+                        } else {
+                            fill
+                        }
                         if open, !done, let start = window.start, let end = window.end, end > start {
                             Color.black.opacity(0.3)
                                 .frame(height: proxy.size.height * min(1, max(0, now.timeIntervalSince(start) / end.timeIntervalSince(start))))
