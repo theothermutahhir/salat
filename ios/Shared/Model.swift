@@ -232,9 +232,25 @@ enum Mark: UInt16 {
     var isDone: Bool { self != .none }
 }
 
+/// A stretch of days when prayers are not expected. Nothing in it counts as
+/// missed and no reminders are sent.
+struct Pause: Codable, Equatable {
+    var from: Int32
+    /// The last paused day.
+    var until: Int32
+
+    func contains(_ day: Int32) -> Bool { from <= day && day <= until }
+}
+
 /// The record of every prayer, by civil day. Two bits per prayer.
 struct PrayerLog: Equatable {
     var days: [Int32: UInt16] = [:]
+    var pauses: [Pause] = []
+
+    func isPaused(_ day: Int32) -> Bool { pauses.contains { $0.contains(day) } }
+
+    /// The pause covering this day, if any.
+    func pause(on day: Int32) -> Pause? { pauses.first { $0.contains(day) } }
 
     /// Prayers are numbered in order across days, five a day.
     static func position(_ prayer: Prayer, on day: Int32) -> Int { Int(day) * 5 + Int(prayer.rawValue) }
@@ -270,9 +286,10 @@ struct PrayerLog: Equatable {
         if latestStarted > lastEnded {
             for position in (lastEnded + 1)...latestStarted where isDone(at: position) { result += 1 }
         }
+        // Paused days are stepped over: they neither add to the run nor end it.
         var position = lastEnded
-        while position >= 0, isDone(at: position) {
-            result += 1
+        while position >= 0 {
+            if isDone(at: position) { result += 1 } else if !isPaused(Int32(position / 5)) { break }
             position -= 1
         }
         return result
@@ -283,8 +300,9 @@ struct PrayerLog: Equatable {
         var done = 0, due = 0
         for day in max(since, today - 6)...max(since, today) {
             for prayer in Prayer.allCases where Self.position(prayer, on: day) <= latestStarted {
-                due += 1
-                if isDone(prayer, on: day) { done += 1 }
+                let prayed = isDone(prayer, on: day)
+                if prayed { done += 1 }
+                if prayed || !isPaused(day) { due += 1 }
             }
         }
         return (done, due)
@@ -305,7 +323,7 @@ struct PrayerLog: Equatable {
         var result: [Slot.ID] = []
         let end = Int32(lastEnded / 5)
         guard since <= end else { return [] }
-        for day in since...end {
+        for day in since...end where !isPaused(day) {
             for prayer in Prayer.allCases where Self.position(prayer, on: day) <= lastEnded && !isDone(prayer, on: day) {
                 result.append(Slot.ID(day: day, prayer: prayer))
             }

@@ -45,6 +45,9 @@ struct ConsistencyCard: View {
                 key("Prayed", Theme.primary, filled: true)
                 key("Made up", Theme.sun, filled: true)
                 key("Missed", Theme.accent, filled: false)
+                if ((standing.today - Int32(days - 1))...standing.today).contains(where: log.isPaused) {
+                    Text("– Paused").font(Theme.font(.caption)).foregroundStyle(Theme.muted)
+                }
             }
             HStack(spacing: 8) {
                 stat("\(standing.weekDone)/\(standing.weekDue)", "this week")
@@ -64,8 +67,15 @@ struct ConsistencyCard: View {
                 for column in 0..<days {
                     let day = standing.today - Int32(days - 1 - column)
                     let x = tile * CGFloat(column) + gap * CGFloat(column / 7)
-                    // On a complete day every tile is glossy: light falls across its top-left corner.
-                    let complete = log.count(on: day) == 5
+                    // A complete day stands out: a gold bar glows behind its five tiles.
+                    if log.count(on: day) == 5 {
+                        let bar = Path(roundedRect: CGRect(x: x, y: 0, width: tile, height: tile * 5).insetBy(dx: 0.2, dy: 0.2),
+                                       cornerRadius: tile * 0.34)
+                        var glow = context
+                        glow.addFilter(.shadow(color: Theme.sun.opacity(0.9), radius: 3))
+                        glow.fill(bar, with: .color(Theme.sun))
+                    }
+                    let paused = log.isPaused(day)
                     for prayer in Prayer.allCases {
                         let box = CGRect(x: x, y: tile * CGFloat(prayer.rawValue), width: tile, height: tile).insetBy(dx: 1.6, dy: 1.6)
                         let shape = Path(roundedRect: box, cornerRadius: box.width * 0.22)
@@ -75,14 +85,13 @@ struct ConsistencyCard: View {
                         case .madeUp: context.fill(shape, with: .color(Theme.sun))
                         case .none: break
                         }
-                        if complete {
-                            let sheen = Gradient(stops: [.init(color: .white.opacity(0.6), location: 0), .init(color: .white.opacity(0.15), location: 0.45),
-                                                         .init(color: .white.opacity(0), location: 0.5)])
-                            context.fill(shape, with: .linearGradient(sheen, startPoint: box.origin, endPoint: CGPoint(x: box.maxX, y: box.maxY)))
-                        }
                         if log.mark(prayer, on: day) == .none {
                             // Missed once its window has closed; otherwise not due yet, or before first use.
-                            if day >= since, position < latestStarted || (position == latestStarted && position <= lastEnded) {
+                            if paused {
+                                // A short dash: nothing was expected.
+                                let dash = CGRect(x: box.minX + box.width * 0.2, y: box.midY - 1, width: box.width * 0.6, height: 2)
+                                context.fill(Path(roundedRect: dash, cornerRadius: 1), with: .color(Theme.muted.opacity(0.55)))
+                            } else if day >= since, position < latestStarted || (position == latestStarted && position <= lastEnded) {
                                 context.stroke(shape, with: .color(Theme.accent), lineWidth: 1.4)
                             } else {
                                 context.fill(shape, with: .color(Theme.ink.opacity(0.08)))
@@ -283,5 +292,47 @@ struct QazaSheet: View {
             if result.last?.title == title { result[result.count - 1].days.append(entry) } else { result.append(Month(title: title, days: [entry])) }
         }
         return result
+    }
+}
+
+/// Asks how many days to pause for.
+struct PauseSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var days = 7
+    let zone: TimeZone
+    let pause: (Int) -> Void
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Stepper(value: $days, in: 1...40) {
+                        LabeledContent("Pause for", value: days == 1 ? "1 day" : "\(days) days")
+                    }
+                } footer: {
+                    Text("Prayer times stay visible. Until \(last), nothing counts as missed and no reminders are sent. You can resume earlier.")
+                }
+            }
+            .navigationTitle("Pause")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Pause") {
+                        pause(days)
+                        dismiss()
+                    }
+                    .fontWeight(.semibold)
+                }
+            }
+        }
+        .presentationDetents([.medium])
+    }
+
+    /// The last paused day, written out.
+    private var last: String {
+        var style = Date.FormatStyle().weekday(.wide).day().month(.abbreviated)
+        style.timeZone = zone
+        return Date.now.addingTimeInterval(Double(days - 1) * 86_400).formatted(style)
     }
 }

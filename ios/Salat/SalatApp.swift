@@ -23,7 +23,10 @@ struct SalatApp: App {
                     if phase == .active { Task { await refresh() } }
                 }
                 .onChange(of: state.preferences) { _, _ in reschedule() }
-                .onChange(of: state.log) { _, _ in Task { await publish() } }
+                .onChange(of: state.log) { old, new in
+                    if old.pauses != new.pauses { reschedule() }
+                    Task { await publish() }
+                }
                 .onChange(of: state.name) { _, _ in Task { await publish() } }
         }
     }
@@ -38,6 +41,7 @@ struct SalatApp: App {
         if let city = state.preferences.city {
             state.save(PrayerCore.cache(now: .now, preferences: state.preferences, city: city))
         }
+        notifications.pauses = state.log.pauses
         notifications.refresh(state.preferences, requestPermission: requestPermission)
     }
 

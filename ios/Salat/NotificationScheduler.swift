@@ -26,6 +26,9 @@ final class NotificationScheduler: ObservableObject {
         center.delegate = presenter
     }
 
+    /// No reminders are scheduled for days inside a pause.
+    var pauses: [Pause] = []
+
     func refresh(_ preferences: Preferences, requestPermission: Bool = false) {
         pending = (preferences, requestPermission || (pending?.1 ?? false))
         guard worker == nil else { return }
@@ -73,6 +76,8 @@ final class NotificationScheduler: ObservableObject {
                 guard let prayer = Prayer(rawValue: item.prayer) else { continue }
                 let due = Date(timeIntervalSince1970: Double(item.due))
                 let boundary = Date(timeIntervalSince1970: Double(item.boundary))
+                let day = Clock.civilDay(at: due, in: city.timeZone)
+                if pauses.contains(where: { $0.contains(day) }) { continue }
                 let content = UNMutableNotificationContent()
                 if item.kind == 0 {
                     content.title = "\(prayer.name) starts"

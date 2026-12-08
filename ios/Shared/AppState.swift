@@ -76,6 +76,26 @@ final class AppState: ObservableObject {
         store(buckets: Set(slots.map { Storage.bucket($0.day) }))
     }
 
+    /// Pauses from today for a number of days, today included.
+    func pause(days: Int, from today: Int32) {
+        var pauses = log.pauses.filter { $0.until < today }
+        pauses.append(Pause(from: today, until: today + Int32(max(1, days)) - 1))
+        store(pauses)
+    }
+
+    /// Ends the pause covering today. Days already passed stay paused.
+    func resume(on today: Int32) {
+        store(log.pauses.compactMap { pause in
+            guard pause.contains(today) else { return pause }
+            return pause.from < today ? Pause(from: pause.from, until: today - 1) : nil
+        })
+    }
+
+    private func store(_ pauses: [Pause]) {
+        log.pauses = pauses
+        if let data = try? JSONEncoder().encode(pauses) { write(Storage.pausesKey, data) }
+    }
+
     #if DEBUG
     /// For demo data only: pretend the app has been in use since an earlier day.
     func backdate(since day: Int32) {
@@ -131,6 +151,7 @@ enum Storage {
     static let nameKey = "name"
     static let memberKey = "member"
     static let sinceKey = "since"
+    static let pausesKey = "pauses"
 
     struct Snapshot {
         var preferences = Preferences()
@@ -148,7 +169,7 @@ enum Storage {
     static func bucket(_ day: Int32) -> Int32 { day >> 5 }
     static func logKey(_ bucket: Int32) -> String { "log.\(bucket)" }
     static func synced(_ key: String) -> Bool {
-        key.hasPrefix("log.") || [preferencesKey, scheduleKey, nameKey, memberKey, sinceKey].contains(key)
+        key.hasPrefix("log.") || [preferencesKey, scheduleKey, nameKey, memberKey, sinceKey, pausesKey].contains(key)
     }
 
     static func encode(_ days: [Int32: UInt16]) -> Data {
@@ -164,6 +185,9 @@ enum Storage {
         }
         if let data = defaults.data(forKey: scheduleKey) {
             snapshot.schedule = try? JSONDecoder().decode(ScheduleCache.self, from: data)
+        }
+        if let data = defaults.data(forKey: pausesKey) {
+            snapshot.log.pauses = (try? JSONDecoder().decode([Pause].self, from: data)) ?? []
         }
         for (key, value) in defaults.dictionaryRepresentation() where key.hasPrefix("log.") {
             guard let data = value as? Data,

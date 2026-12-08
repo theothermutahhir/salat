@@ -13,6 +13,7 @@ struct TodayView: View {
     @State private var showsCircle = false
     @State private var showsQaza = false
     @State private var showsLocationNotice = false
+    @State private var showsPause = false
 
     var body: some View {
         NavigationStack {
@@ -71,12 +72,18 @@ struct TodayView: View {
             let main = VStack(alignment: .leading, spacing: 16) {
                 header(city: city, now: now, moment: moment)
                 if showsLocationNotice, let place = location.elsewhere { locationNotice(place, city: city) }
-                NowCard(moment: moment, now: now, zone: city.timeZone,
+                if let pause = log.pause(on: moment.day) { pauseNotice(pause, today: moment.day, city: city) }
+                NowCard(moment: moment, now: now, zone: city.timeZone, paused: log.isPaused(moment.day),
                         isDone: { log.isDone($0.window.prayer, on: $0.day) },
                         toggle: { toggle($0.window, on: $0.day, now: now) })
                 DayTimeline(windows: moment.today, now: now, zone: city.timeZone,
                             mark: { log.mark($0, on: moment.day) },
                             toggle: { toggle($0, on: moment.day, now: now) })
+                if !log.isPaused(moment.day) {
+                    Button("Pause for a few days", systemImage: "pause.circle") { showsPause = true }
+                        .font(Theme.font(.subheadline, weight: .medium))
+                        .frame(maxWidth: .infinity)
+                }
             }
             let side = VStack(alignment: .leading, spacing: 16) {
                 ConsistencyCard(log: log, standing: standing, since: state.since, latestStarted: moment.latestStarted,
@@ -104,6 +111,9 @@ struct TodayView: View {
                 }
             }
             .frame(maxWidth: .infinity)
+            .sheet(isPresented: $showsPause) {
+                PauseSheet(zone: city.timeZone) { state.pause(days: $0, from: moment.day) }.tint(Theme.primary)
+            }
             .sheet(isPresented: $showsQaza) {
                 QazaSheet(lastEnded: moment.lastEnded, zone: city.timeZone).tint(Theme.primary)
             }
@@ -142,6 +152,26 @@ struct TodayView: View {
         .foregroundStyle(Theme.ink)
     }
 
+    private func pauseNotice(_ pause: Pause, today: Int32, city: City) -> some View {
+        var style = Date.FormatStyle().weekday(.wide).day().month(.abbreviated)
+        style.timeZone = city.timeZone
+        let last = Date.now.addingTimeInterval(Double(pause.until - today) * 86_400).formatted(style)
+        return HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Label("Paused", systemImage: "pause.circle.fill").font(Theme.font(.subheadline, weight: .semibold))
+                Text("Until \(last). Nothing counts as missed.").font(Theme.font(.footnote)).foregroundStyle(Theme.muted)
+            }
+            Spacer(minLength: 8)
+            Button("Resume") { state.resume(on: today) }
+                .font(Theme.font(.footnote, weight: .semibold))
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+        }
+        .padding(14)
+        .foregroundStyle(Theme.ink)
+        .background(Theme.idle, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
     private func locationNotice(_ place: City, city: City) -> some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
@@ -175,6 +205,7 @@ struct NowCard: View {
     let moment: Moment
     let now: Date
     let zone: TimeZone
+    var paused = false
     let isDone: (Slot) -> Bool
     let toggle: (Slot) -> Void
 
@@ -183,7 +214,7 @@ struct NowCard: View {
         VStack(alignment: .leading, spacing: 8) {
             if let slot = moment.current, let start = slot.window.start, let end = slot.window.end {
                 let done = isDone(slot)
-                eyebrow(slot.day < moment.day ? "Now · from last night" : "Now")
+                eyebrow(paused ? "Now · paused" : slot.day < moment.day ? "Now · from last night" : "Now")
                 Text(slot.window.prayer.name).font(Theme.font(.largeTitle, weight: .semibold))
                 Text("\(Clock.remaining(from: now, to: end)) left · until \(Clock.time(end, in: zone))")
                     .font(Theme.font(.headline, weight: .medium))
