@@ -1,0 +1,116 @@
+name: testflight
+# Builds the signed app for iPhone, iPad and Apple Watch and uploads it to
+# TestFlight. Started by hand. scripts/signing-setup.sh stores what it needs as
+# secrets of the `testflight` environment: an App Store Connect API key
+# (ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8), APPLE_TEAM_ID, APPLE_BUNDLE_ID and
+# one distribution certificate (DIST_CERT_KEY, DIST_CERT_CER, DIST_CERT_ID)
+# that every build reuses.
+on:
+  workflow_dispatch:
+    inputs:
+      register:
+        description: First run, or after adding a capability. Lets Xcode register the App IDs, App Group and iCloud container.
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    runs-on: macos-15
+    environment: testflight
+    timeout-minutes: 45
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+      KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+      KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      TEAM: ${{ secrets.APPLE_TEAM_ID }}
+      BUNDLE_ID: ${{ secrets.APPLE_BUNDLE_ID }}
+      CERT_ID: ${{ secrets.DIST_CERT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install odin xcodegen
+      - run: xcodegen
+        working-directory: ios
+
+      - name: Write the API key
+        run: |
+          printf '%s\n' "$KEY_P8" > "$RUNNER_TEMP/AuthKey.p8"
+
+      # Xcode's automatic signing creates the App IDs with their capabilities,
+      # the App Group and the iCloud container. It also makes a development
+      # certificate, which is revoked straight after.
+      - name: Register App IDs
+        if: ${{ inputs.register }}
+        working-directory: ios
+        run: |
+          set -euo pipefail
+          ../scripts/asc.rb list "$RUNNER_TEMP/certs-before"
+          xcodebuild build -project Salat.xcodeproj -scheme Salat -configuration Debug \
+            -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/register" \
+            -allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" \
+            -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER" \
+            CODE_SIGN_STYLE=Automatic DEVELOPMENT_TEAM="$TEAM" SALAT_BUNDLE_ID="$BUNDLE_ID"
+      - name: Revoke the development certificate
+        if: ${{ always() && inputs.register }}
+        run: scripts/asc.rb new "$RUNNER_TEMP/certs-before"
+
+      - name: Install the distribution certificate
+        env:
+          CERT_KEY: ${{ secrets.DIST_CERT_KEY }}
+          CERT_CER: ${{ secrets.DIST_CERT_CER }}
+        run: |
+          set -euo pipefail
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          password="$(uuidgen)"
+          printf '%s\n' "$CERT_KEY" > "$RUNNER_TEMP/dist.pem"
+          printf '%s' "$CERT_CER" | base64 -D > "$RUNNER_TEMP/dist.cer"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 7200 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$RUNNER_TEMP/dist.pem" -k "$keychain" -T /usr/bin/codesign -T /usr/bin/security
+          security import "$RUNNER_TEMP/dist.cer" -k "$keychain" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -k "$password" "$keychain" >/dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          rm -f "$RUNNER_TEMP/dist.pem" "$RUNNER_TEMP/dist.cer"
+
+      - name: Make provisioning profiles
+        run: scripts/asc.rb profiles
+
+      - name: Archive and upload
+        working-directory: ios
+        run: |
+          set -euo pipefail
+          xcodebuild archive -project Salat.xcodeproj -scheme Salat -destination 'generic/platform=iOS' \
+            -archivePath build/Salat.xcarchive \
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="Apple Distribution" DEVELOPMENT_TEAM="$TEAM" \
+            SALAT_BUNDLE_ID="$BUNDLE_ID" CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
+            SALAT_PROFILE_APP="Salat App Store" SALAT_PROFILE_WIDGET="Salat Widget App Store" \
+            SALAT_PROFILE_WATCH="Salat Watch App Store"
+          cat > build/ExportOptions.plist <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>teamID</key><string>$TEAM</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+            <key>provisioningProfiles</key><dict>
+              <key>$BUNDLE_ID</key><string>Salat App Store</string>
+              <key>$BUNDLE_ID.widget</key><string>Salat Widget App Store</string>
+              <key>$BUNDLE_ID.watchkitapp</key><string>Salat Watch App Store</string>
+            </dict>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath build/Salat.xcarchive -exportOptionsPlist build/ExportOptions.plist \
+            -exportPath build/export -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" \
+            -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER"
+
+      - name: Remove the keys
+        if: always()
+        run: |
+          rm -f "$RUNNER_TEMP/AuthKey.p8"
+          security delete-keychain "$RUNNER_TEMP/signing.keychain-db" || true

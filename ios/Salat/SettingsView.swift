@@ -6,12 +6,15 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @State private var draft: Preferences
+    @State private var name: String
     @State private var selectsCity = false
     let status: NotificationScheduler.Status
-    let save: (Preferences) -> Void
+    let save: (Preferences, String) -> Void
 
-    init(preferences: Preferences, status: NotificationScheduler.Status, save: @escaping (Preferences) -> Void) {
+    init(preferences: Preferences, name: String, status: NotificationScheduler.Status,
+         save: @escaping (Preferences, String) -> Void) {
         _draft = State(initialValue: preferences)
+        _name = State(initialValue: name)
         self.status = status
         self.save = save
     }
@@ -55,6 +58,22 @@ struct SettingsView: View {
                 } footer: {
                     if draft.wantsReminders { Text(reminderStatus) }
                 }
+                Section {
+                    TextField("Your name", text: $name).textContentType(.givenName)
+                } header: {
+                    Text("Family and friends")
+                } footer: {
+                    Text("Shown to the people in your circles.")
+                }
+                Section("About") {
+                    Link("Quran text: Tanzil Project", destination: URL(string: "https://tanzil.net")!)
+                    Link("Translation by Talal Itani, ClearQuran.com", destination: URL(string: "https://clearquran.com")!)
+                    Link("Prayer time conventions: PrayTimes", destination: URL(string: "https://praytimes.org/docs/methods")!)
+                    ForEach(TowerMilestone.all) { landmark in
+                        Link("Photo of \(landmark.name): \(landmark.credit), \(landmark.license)", destination: landmark.source)
+                    }
+                }
+                .font(.footnote)
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
@@ -62,7 +81,7 @@ struct SettingsView: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") {
-                        save(draft)
+                        save(draft, name)
                         dismiss()
                     }
                     .fontWeight(.semibold)

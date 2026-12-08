@@ -1,154 +1,43 @@
 import Foundation
 
-struct City: Codable, Equatable, Identifiable {
-    let name: String
-    let region: String
-    let latitude: Double
-    let longitude: Double
-    let zone: String
-
-    var id: String { "\(latitude)/\(longitude)/\(zone)" }
-    var timeZone: TimeZone { TimeZone(identifier: zone) ?? .gmt }
-}
-
-protocol PrayerChoice: CaseIterable, Hashable, Codable, RawRepresentable where RawValue == Int32 {
-    var label: String { get }
-}
-
-enum CalculationMethod: Int32, PrayerChoice {
-    case worldLeague, isna, egyptian, karachi, jafari, tehran
-
-    var label: String {
-        switch self {
-        case .worldLeague: "Muslim World League"
-        case .isna: "ISNA (North America)"
-        case .egyptian: "Egyptian General Authority"
-        case .karachi: "University of Islamic Sciences, Karachi"
-        case .jafari: "Jaʿfari (Leva Institute, Qom)"
-        case .tehran: "Institute of Geophysics, Tehran"
-        }
-    }
-}
-
-enum AsrConvention: Int32, PrayerChoice {
-    case standard, hanafi
-
-    var label: String {
-        switch self {
-        case .standard: "Standard"
-        case .hanafi: "Hanafi"
-        }
-    }
-}
-
-enum HighLatitudeRule: Int32, PrayerChoice {
-    case angle, seventh, middle, none
-
-    var label: String {
-        switch self {
-        case .angle: "Angle-based"
-        case .seventh: "One-seventh of the night"
-        case .middle: "Middle of the night"
-        case .none: "None"
-        }
-    }
-}
-
-enum IshaEnd: Int32, PrayerChoice {
-    case fajrMidpoint, sunriseMidpoint, nextFajr
-
-    var label: String {
-        switch self {
-        case .fajrMidpoint: "Midpoint from sunset to Fajr"
-        case .sunriseMidpoint: "Midpoint from sunset to sunrise"
-        case .nextFajr: "Next Fajr"
-        }
-    }
-}
-
-struct Preferences: Codable, Equatable {
-    var city: City?
-    var method = CalculationMethod.worldLeague
-    var asr = AsrConvention.standard
-    var highLatitude = HighLatitudeRule.angle
-    var ishaEnd = IshaEnd.fajrMidpoint
-    var starts = false
-    var ends = false
-    var endLead = 0
-
-    var wantsReminders: Bool { city != nil && (starts || ends) }
-}
-
-enum Prayer: Int32, CaseIterable, Identifiable {
-    case fajr, dhuhr, asr, maghrib, isha
-
-    var id: Int32 { rawValue }
-    var name: String {
-        switch self {
-        case .fajr: "Fajr"
-        case .dhuhr: "Dhuhr"
-        case .asr: "Asr"
-        case .maghrib: "Maghrib"
-        case .isha: "Isha"
-        }
-    }
-
-    var symbol: String {
-        switch self {
-        case .fajr: "sun.horizon"
-        case .dhuhr: "sun.max"
-        case .asr: "sun.min"
-        case .maghrib: "sunset"
-        case .isha: "moon.stars"
-        }
-    }
-}
-
-struct PrayerWindow: Identifiable {
-    let prayer: Prayer
-    let start: Date?
-    let end: Date?
-
-    var id: Prayer { prayer }
-
-    func contains(_ date: Date) -> Bool {
-        guard let start, let end else { return false }
-        return start <= date && date < end
-    }
-}
-
+/// Calls into the Odin core, which is linked into the iPhone and iPad app only.
 enum PrayerCore {
-    static func calendar(for city: City) -> Calendar {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = city.timeZone
-        return calendar
-    }
-
-    static func civilDay(at date: Date, city: City) -> Int32 {
-        let local = date.timeIntervalSince1970 + Double(city.timeZone.secondsFromGMT(for: date))
-        return Int32(floor(local / 86_400))
-    }
-
     static func windows(for date: Date, preferences: Preferences, city: City) -> [PrayerWindow] {
-        var config = configuration(for: date, preferences: preferences, city: city)
-        var windows = Array(repeating: SalatWindow(), count: Prayer.allCases.count)
-        windows.withUnsafeMutableBufferPointer {
-            salat_windows(civilDay(at: date, city: city), &config, $0.baseAddress!)
-        }
-        return zip(Prayer.allCases, windows).map { prayer, window in
+        raw(for: date, preferences: preferences, city: city).map { prayer, window in
             PrayerWindow(prayer: prayer, start: instant(window.start), end: instant(window.end))
         }
+    }
+
+    /// Yesterday through the next two weeks, for the widget and the Watch.
+    static func cache(now: Date, preferences: Preferences, city: City) -> ScheduleCache {
+        let calendar = Clock.calendar(in: city.timeZone)
+        let noon = calendar.date(bySettingHour: 12, minute: 0, second: 0, of: now) ?? now
+        let days = (-1...14).map { offset -> [Int64] in
+            let date = calendar.date(byAdding: .day, value: offset, to: noon) ?? noon
+            return raw(for: date, preferences: preferences, city: city).flatMap { [$0.1.start, $0.1.end] }
+        }
+        return ScheduleCache(city: city.name, zone: city.zone,
+                             firstDay: Clock.civilDay(at: now, in: city.timeZone) - 1, days: days)
     }
 
     static func reminders(after date: Date, preferences: Preferences, city: City) -> [SalatReminder] {
         var config = configuration(for: date, preferences: preferences, city: city)
         var reminders = Array(repeating: SalatReminder(), count: 60)
         let count = reminders.withUnsafeMutableBufferPointer { output in
-            salat_reminders(civilDay(at: date, city: city), &config, Int64(date.timeIntervalSince1970) + 1,
+            salat_reminders(Clock.civilDay(at: date, in: city.timeZone), &config, Int64(date.timeIntervalSince1970) + 1,
                             preferences.starts ? 1 : 0, preferences.ends ? 1 : 0,
                             Int32(preferences.endLead), output.baseAddress!, Int32(output.count))
         }
         return Array(reminders.prefix(Int(count)))
+    }
+
+    private static func raw(for date: Date, preferences: Preferences, city: City) -> [(Prayer, SalatWindow)] {
+        var config = configuration(for: date, preferences: preferences, city: city)
+        var windows = Array(repeating: SalatWindow(), count: Prayer.allCases.count)
+        windows.withUnsafeMutableBufferPointer {
+            salat_windows(Clock.civilDay(at: date, in: city.timeZone), &config, $0.baseAddress!)
+        }
+        return Array(zip(Prayer.allCases, windows))
     }
 
     private static func configuration(for date: Date, preferences: Preferences, city: City) -> SalatSettings {

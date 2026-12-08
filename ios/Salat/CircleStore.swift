@@ -1,0 +1,290 @@
+import CloudKit
+import SwiftUI
+
+struct CircleMember: Identifiable, Equatable {
+    let id: String
+    var name: String
+    var day: Int32
+    var mask: UInt8
+    var streak: Int
+    var total: Int
+
+    var tint: Color {
+        let palette: [UInt32] = [0xc7694a, 0x4a7fc7, 0x3c9a7a, 0x8a63c9, 0xc79a2e, 0xc75a8a]
+        return Color(hex: palette[Int(id.unicodeScalars.reduce(UInt32(0)) { $0 &* 31 &+ $1.value } % UInt32(palette.count))])
+    }
+}
+
+struct PrayerCircle: Identifiable {
+    let id: CKRecordZone.ID
+    var title: String
+    var owned: Bool
+    var url: URL?
+    var members: [CircleMember]
+}
+
+/// Circles of family and friends, kept in iCloud.
+///
+/// A circle is one shared CloudKit zone. Its owner makes it and shares a link;
+/// anyone who opens the link joins. Each person writes a single record there:
+/// their name, today's five checkmarks, their streak and their brick total.
+/// Nothing else leaves the device, and there is no server of ours involved.
+@MainActor
+final class CircleStore: ObservableObject {
+    static let shared = CircleStore()
+
+    enum Status: Equatable { case idle, loading, ready, unavailable(String) }
+
+    struct Mine: Equatable {
+        var id: String
+        var name: String
+        var day: Int32
+        var mask: UInt8
+        var streak: Int
+        var total: Int
+    }
+
+    @Published private(set) var circles: [PrayerCircle] = []
+    @Published private(set) var status = Status.idle
+
+    private static let prefix = "circle-"
+    private static let memberType = "Member"
+    /// Nil when nobody is signed in to iCloud on this device.
+    private var container: CKContainer? {
+        guard let id = Bundle.main.object(forInfoDictionaryKey: "SalatCloudContainer") as? String, !id.isEmpty,
+              FileManager.default.ubiquityIdentityToken != nil else { return nil }
+        return CKContainer(identifier: id)
+    }
+    private var mine: Mine?
+    private var published: Mine?
+
+    func others(than id: String) -> [CircleMember] {
+        var seen = Set([id])
+        return circles.flatMap(\.members).filter { seen.insert($0.id).inserted }
+            .sorted { ($0.streak, $0.name) > ($1.streak, $1.name) }
+    }
+
+    /// Reads every circle this person owns or has joined.
+    func refresh() async {
+        guard let container else {
+            status = .unavailable("Sign in to iCloud in Settings to use circles.")
+            return
+        }
+        if circles.isEmpty { status = .loading }
+        do {
+            guard try await container.accountStatus() == .available else {
+                status = .unavailable("Sign in to iCloud in Settings to use circles.")
+                return
+            }
+            var found: [PrayerCircle] = []
+            for (database, owned) in [(container.privateCloudDatabase, true), (container.sharedCloudDatabase, false)] {
+                for zone in try await database.allRecordZones() where zone.zoneID.zoneName.hasPrefix(Self.prefix) {
+                    found.append(try await read(zone.zoneID, in: database, owned: owned))
+                }
+            }
+            circles = found.sorted { $0.title < $1.title }
+            status = .ready
+        } catch {
+            status = .unavailable(Self.describe(error))
+        }
+    }
+
+    /// Writes this person's line to every circle, when it has changed.
+    func publish(_ value: Mine) async {
+        mine = value
+        guard let container, value != published, !circles.isEmpty else { return }
+        var failed = false
+        for circle in circles {
+            let database = circle.owned ? container.privateCloudDatabase : container.sharedCloudDatabase
+            let record = CKRecord(recordType: Self.memberType,
+                                  recordID: CKRecord.ID(recordName: "member-\(value.id)", zoneID: circle.id))
+            record["name"] = value.name.isEmpty ? "Someone" : value.name
+            record["day"] = Int64(value.day)
+            record["mask"] = Int64(value.mask)
+            record["streak"] = Int64(value.streak)
+            record["total"] = Int64(value.total)
+            do {
+                let result = try await database.modifyRecords(saving: [record], deleting: [], savePolicy: .allKeys)
+                if case .failure = result.saveResults[record.recordID] { failed = true }
+            } catch {
+                failed = true
+            }
+        }
+        if !failed { published = value }
+    }
+
+    /// Makes a circle and returns the link to send to people.
+    func create(title: String) async throws -> URL {
+        guard let container else { throw CKError(.notAuthenticated) }
+        let database = container.privateCloudDatabase
+        let zone = try await database.save(CKRecordZone(zoneName: Self.prefix + UUID().uuidString))
+        let share = CKShare(recordZoneID: zone.zoneID)
+        share[CKShare.SystemFieldKey.title] = title
+        share.publicPermission = .readWrite
+        let result = try await database.modifyRecords(saving: [share], deleting: [])
+        guard case .success(let saved)? = result.saveResults[share.recordID],
+              let url = (saved as? CKShare)?.url else { throw CKError(.internalError) }
+        await reloadAndPublish()
+        return url
+    }
+
+    /// Joins the circle behind a link the person opened.
+    func accept(_ metadata: CKShare.Metadata) async {
+        guard let container else { return }
+        do {
+            _ = try await container.accept(metadata)
+            await reloadAndPublish()
+        } catch {
+            status = .unavailable(Self.describe(error))
+        }
+    }
+
+    /// Leaving removes your line. Deleting your own circle removes it for everyone.
+    func leave(_ circle: PrayerCircle) async {
+        guard let container else { return }
+        let database = circle.owned ? container.privateCloudDatabase : container.sharedCloudDatabase
+        if !circle.owned, let mine {
+            let id = CKRecord.ID(recordName: "member-\(mine.id)", zoneID: circle.id)
+            _ = try? await database.modifyRecords(saving: [], deleting: [id])
+        }
+        _ = try? await database.deleteRecordZone(withID: circle.id)
+        await refresh()
+    }
+
+    private func reloadAndPublish() async {
+        await refresh()
+        published = nil
+        if let mine { await publish(mine) }
+        await refresh()
+    }
+
+    private func read(_ zone: CKRecordZone.ID, in database: CKDatabase, owned: Bool) async throws -> PrayerCircle {
+        var circle = PrayerCircle(id: zone, title: "Circle", owned: owned, url: nil, members: [])
+        var token: CKServerChangeToken?
+        var more = true
+        while more {
+            let page = try await database.recordZoneChanges(inZoneWith: zone, since: token)
+            for result in page.modificationResultsByID.values {
+                guard case .success(let change) = result else { continue }
+                let record = change.record
+                if let share = record as? CKShare {
+                    circle.title = share[CKShare.SystemFieldKey.title] as? String ?? circle.title
+                    circle.url = share.url
+                } else if record.recordType == Self.memberType, record.recordID.recordName.hasPrefix("member-") {
+                    circle.members.append(CircleMember(
+                        id: String(record.recordID.recordName.dropFirst("member-".count)),
+                        name: record["name"] as? String ?? "Someone",
+                        day: Int32(truncatingIfNeeded: record["day"] as? Int64 ?? 0),
+                        mask: UInt8(truncatingIfNeeded: record["mask"] as? Int64 ?? 0) & 31,
+                        streak: Int(record["streak"] as? Int64 ?? 0),
+                        total: Int(record["total"] as? Int64 ?? 0)))
+                }
+            }
+            token = page.changeToken
+            more = page.moreComing
+        }
+        return circle
+    }
+
+    private static func describe(_ error: Error) -> String {
+        switch (error as? CKError)?.code {
+        case .networkUnavailable, .networkFailure: "Circles need an internet connection."
+        case .notAuthenticated: "Sign in to iCloud in Settings to use circles."
+        case .quotaExceeded: "Your iCloud storage is full."
+        default: "Circles are unavailable right now. Try again later."
+        }
+    }
+}
+
+struct CircleSheet: View {
+    @EnvironmentObject private var circles: CircleStore
+    @EnvironmentObject private var state: AppState
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    @State private var title = "Family"
+    @State private var working = false
+    @State private var failed = false
+    @State private var leaving: PrayerCircle?
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                if case .unavailable(let reason) = circles.status {
+                    Section { Text(reason).foregroundStyle(.secondary) }
+                } else {
+                    Section {
+                        TextField("Your name", text: $name)
+                            .textContentType(.givenName)
+                            .onSubmit { state.save(name: name) }
+                    } header: {
+                        Text("Shown to your circles")
+                    } footer: {
+                        Text("People in a circle see your name, today's five checkmarks, your streak and your brick total.")
+                    }
+                    ForEach(circles.circles) { circle in
+                        Section(circle.title) {
+                            LabeledContent("People", value: "\(circle.members.count)")
+                            if let url = circle.url {
+                                ShareLink(item: url, message: Text("Join my prayer circle in Salat for ADHD")) {
+                                    Label("Invite with a link", systemImage: "person.badge.plus")
+                                }
+                            }
+                            Button(circle.owned ? "Delete circle" : "Leave circle", role: .destructive) { leaving = circle }
+                        }
+                    }
+                    Section("New circle") {
+                        TextField("Circle name", text: $title)
+                        Button {
+                            create()
+                        } label: {
+                            if working { ProgressView() } else { Text("Create circle") }
+                        }
+                        .disabled(working || title.trimmingCharacters(in: .whitespaces).isEmpty
+                                  || name.trimmingCharacters(in: .whitespaces).isEmpty)
+                        if failed {
+                            Text("The circle could not be created. Check your connection and try again.")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+            .navigationTitle("Family and friends")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") {
+                        state.save(name: name)
+                        dismiss()
+                    }
+                    .fontWeight(.semibold)
+                }
+            }
+            .confirmationDialog(leaving?.owned == true ? "Delete this circle for everyone?" : "Leave this circle?",
+                                isPresented: Binding(get: { leaving != nil }, set: { if !$0 { leaving = nil } }),
+                                titleVisibility: .visible) {
+                Button(leaving?.owned == true ? "Delete circle" : "Leave circle", role: .destructive) {
+                    if let circle = leaving { Task { await circles.leave(circle) } }
+                }
+            }
+            .task {
+                name = state.name
+                await circles.refresh()
+            }
+        }
+    }
+
+    private func create() {
+        state.save(name: name)
+        working = true
+        failed = false
+        Task {
+            do {
+                _ = try await circles.create(title: title.trimmingCharacters(in: .whitespaces))
+            } catch {
+                failed = true
+            }
+            working = false
+        }
+    }
+}

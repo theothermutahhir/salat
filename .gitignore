@@ -6,3 +6,5 @@ xcuserdata/
 node_modules/
 ios/*.xcodeproj/
 build/
+ios/**/Info.plist
+ios/**/*.entitlements

@@ -35,6 +35,4 @@ int32_t salat_reminders(int32_t day, const SalatSettings *settings, int64_t afte
                         int32_t starts, int32_t ends, int32_t lead,
                         SalatReminder *output, int32_t capacity);
 
-int32_t salat_streak(const uint8_t *counts, int32_t length, int32_t first_day, int32_t today);
-
 #endif

@@ -10,7 +10,7 @@ from urllib.parse import parse_qs, urlsplit
 from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parent
-ASSETS = ROOT.parent / "ios/Salat/Assets.xcassets"
+ASSETS = ROOT.parent / "ios/Tower/Tower.xcassets"
 LANDMARKS = ASSETS / "TowerLandmarks.dataset/landmarks.json"
 PHOTOS = {f"/landmarks/{landmark['id']}.jpg": ASSETS / f"{landmark['id']}.imageset/photo.jpg"
           for landmark in json.loads(LANDMARKS.read_text())}

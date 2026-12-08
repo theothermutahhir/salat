@@ -1,35 +1,50 @@
 # Salat for ADHD
 
-Salat for ADHD is a SwiftUI app for iOS 17 and later. Choose a city to see today's five prayer windows, the next prayer, and its countdown. Settings cover calculation methods, including Jaʿfari and Tehran, the Asr convention, high-latitude adjustments, and the Isha cutoff.
+A prayer tracker for iPhone, iPad and Apple Watch, built for people who lose track of time. The day is drawn to scale: each prayer window is as tall as it is long, and a marker shows the present, so you can see how much room is left. One card says which prayer is open, how long remains, and has one button to mark it done.
 
-Preferences are saved on the iPhone. The suggested cities work offline. Searching other cities uses Apple's geocoder. Once a city is saved, the Odin core calculates the schedule on the device.
+- **Prayer times** for a city you choose, with six calculation methods (including Jaʿfari and Tehran), Standard or Hanafi Asr, high-latitude rules and three Isha cutoffs.
+- **Reminders** when a window starts and when it is about to end, each switched on separately.
+- **Checkmarks, streaks and the Prayer Tower.** Five prayers make a streak day. Every prayer adds a brick to a tower that climbs past real landmarks.
+- **Family and friends.** Start a circle, send the link, and see each other's checkmarks and streaks for the day.
+- **Ayah of the day**, in Arabic and English.
+- **Widgets** for the Home Screen, and an Apple Watch app that shows the day and marks prayers done.
 
-Start and end reminders are independently configurable. An end reminder can fire at the cutoff or a few minutes before it. The app queues up to 60 reminders, about six days when both alerts are on. iOS delivers queued reminders while the app is closed. Open Salat to refill the queue. The Reminders section shows the last scheduled date.
+## How it is put together
 
-## Test on Linux
+- `core/` is the prayer-time and reminder calculation, written in [Odin](https://odin-lang.org) behind a small C interface (`core/salat.h`). It is linked into the iPhone and iPad app.
+- `ios/Shared` is Swift used by every target: the model, the stored state and the theme.
+- `ios/Salat` is the iPhone and iPad app, `ios/Widget` the widgets, `ios/Watch` the Watch app.
+- The Xcode project is generated from `ios/project.yml` with [XcodeGen](https://github.com/yonaskolb/XcodeGen).
 
-Run `./scripts/test-linux.sh` with Odin and a C compiler installed. This tests the same Odin calculations and reminder planner shipped on iPhone, then exercises the public interface used by Swift.
+Settings, checkmarks and the computed schedule are kept on the device and mirrored through iCloud key-value storage, which is how they reach your other devices and the Watch. The Watch and the widgets show a schedule the app computed for the next two weeks, so open the app now and then.
 
-## Run on iPhone
+A circle is one shared iCloud (CloudKit) zone owned by the person who made it. Each member writes a single record there: the name they chose, today's five checkmarks, their streak and their brick total. There is no server other than iCloud.
 
-On a Mac with Xcode 15 or later and a recent Odin compiler, open `ios/Salat.xcodeproj`. Select the Salat scheme, choose a simulator, and run. For a physical iPhone, select your signing team in the Salat target. The build locates Odin through `PATH`, including the standard Homebrew locations, and compiles the core for the selected destination.
+## Build and run
 
-The project was checked with Odin `dev-2026-09:a2fb372b7`. The core cross-compiles on Linux for iPhone and both simulator architectures. City lookup, permission prompts, and notification delivery require iOS to test end to end.
+On a Mac with Xcode 16 or later:
 
-Calculation conventions follow [PrayTimes](https://praytimes.org/docs/methods). Where a solar boundary is unavailable under the selected rule, the schedule shows a dash and skips that alert.
+```sh
+brew install odin xcodegen
+cd ios && xcodegen && open Salat.xcodeproj
+```
 
-## Preview from GitHub Actions
+Pick the Salat scheme and a simulator. For a device, set your team and your own bundle id (`SALAT_BUNDLE_ID` in `ios/project.yml`); the App Group and iCloud container names follow from it.
 
-Run the **iOS simulator preview** workflow from the repository's Actions tab. It builds Salat on an Apple Silicon runner, launches it on an iPhone 16 simulator, and uploads a screenshot and the simulator app as the `salat-ios-preview` artifact. The app archive inside the artifact can be uploaded to Appetize for an interactive browser session.
+On Linux, `./scripts/test-linux.sh` tests the Odin core and its C interface. It needs Odin and a C compiler.
 
-## Interactive Linux preview
+## TestFlight from GitHub Actions
 
-Run `python preview/serve.py` and open [localhost:8765](http://127.0.0.1:8765). The browser prototype uses the Odin core for prayer times and saves test settings in browser storage. City selection uses four sample cities. The SwiftUI screens, live geocoding, and notification delivery run on iOS.
+1. In App Store Connect, create the app record for your bundle id, and an API key with the Admin role (Users and Access, Integrations).
+2. From a checkout, with the GitHub CLI signed in, run `scripts/signing-setup.sh AuthKey_XXXX.p8 KEY_ID ISSUER_ID TEAM_ID BUNDLE_ID`. It makes one distribution certificate and stores it with the key as secrets of the repository's `testflight` environment. Every build reuses that certificate.
+3. Run the **testflight** workflow with **register** ticked. Xcode registers the App IDs, the App Group and the iCloud container. Later runs leave it unticked.
+4. Circles need the CloudKit schema in the production environment: in the CloudKit Console, open the container, import `ios/cloudkit-schema.ckdb` into Development, then choose Deploy Schema Changes.
 
-## Completion and Prayer Tower
+The **ci** workflow builds the app for the simulator on every push, and **iOS simulator preview** uploads a screenshot and the simulator app.
 
-Tap any prayer on the daily schedule to mark it done or undo it. A streak counts consecutive days with all five checked. Today's incomplete checklist leaves yesterday's streak intact until local midnight. Each checkmark adds one brick to the lifetime Prayer Tower. The landmark thresholds are illustrative milestones.
+## Credits
 
-Add the **Prayer Tower** widget from the iPhone's Home Screen widget gallery after opening the app. It shows today's count, the lifetime total, and the current and next landmarks. For a signed device build, the app and widget targets must use the same signing team and App Group. The sample group ID is `group.dev.salat.app`.
-
-The landmark photos are bundled under CC0 or public-domain terms. See the [photo credits and sources](ios/Salat/Assets.xcassets/TowerLandmarks.dataset/landmarks.json).
+- Prayer time conventions follow [PrayTimes](https://praytimes.org/docs/methods).
+- Quran text: [Tanzil Project](https://tanzil.net), Uthmani text, CC BY 3.0.
+- English translation by Talal Itani, [ClearQuran.com](https://clearquran.com), CC BY-ND 4.0.
+- Landmark photos are CC0 or public domain; see [the list](ios/Tower/Tower.xcassets/TowerLandmarks.dataset/landmarks.json).

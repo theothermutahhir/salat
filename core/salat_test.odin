@@ -91,13 +91,3 @@ reminder_queue :: proc(t: ^testing.T) {
     count = salat_reminders(DECEMBER_6_2026, &config, after, 0, 0, 0, raw_data(output[:]), len(output))
     testing.expect_value(t, count, 0)
 }
-
-@(test)
-completion_streak :: proc(t: ^testing.T) {
-    counts := [5]u8{5, 5, 2, 5, 0}
-    testing.expect_value(t, salat_streak(raw_data(counts[:]), 5, 100, 101), 2)
-    testing.expect_value(t, salat_streak(raw_data(counts[:]), 5, 100, 102), 2)
-    testing.expect_value(t, salat_streak(raw_data(counts[:]), 5, 100, 103), 1)
-    testing.expect_value(t, salat_streak(raw_data(counts[:]), 5, 100, 104), 1)
-    testing.expect_value(t, salat_streak(raw_data(counts[:]), 5, 100, 105), 0)
-}

@@ -1,0 +1,171 @@
+import SwiftUI
+
+/// The day drawn to scale: each prayer window is as tall as it is long, and a
+/// marker shows the present, so the time left is something you can see.
+struct DayTimeline: View {
+    let windows: [PrayerWindow]
+    let now: Date
+    let zone: TimeZone
+    let isDone: (Prayer) -> Bool
+    let toggle: (Prayer) -> Void
+
+    private let perHour: CGFloat = 26
+    private let minimum: CGFloat = 48
+    private let gap: CGFloat = 4
+    private let gutter: CGFloat = 46
+
+    private struct Block: Identifiable {
+        let window: PrayerWindow
+        let y: CGFloat
+        let height: CGFloat
+        var id: Prayer { window.prayer }
+    }
+
+    private struct Layout {
+        var blocks: [Block] = []
+        var height: CGFloat = 0
+        /// Times and their heights, in order, for placing anything else.
+        var anchors: [(date: Date, y: CGFloat)] = []
+
+        func y(for date: Date) -> CGFloat? {
+            guard let first = anchors.first, let last = anchors.last, date >= first.date, date <= last.date else { return nil }
+            for (a, b) in zip(anchors, anchors.dropFirst()) where date >= a.date && date <= b.date {
+                let span = b.date.timeIntervalSince(a.date)
+                let part = span > 0 ? date.timeIntervalSince(a.date) / span : 0
+                return a.y + (b.y - a.y) * CGFloat(part)
+            }
+            return nil
+        }
+    }
+
+    private var layout: Layout {
+        var result = Layout()
+        let starts = windows.compactMap(\.start)
+        guard let first = starts.min(), let last = starts.max() else {
+            for window in windows {
+                result.blocks.append(Block(window: window, y: result.height, height: minimum))
+                result.height += minimum + gap
+            }
+            return result
+        }
+        let origin = first.addingTimeInterval(-1800)
+        // A long night is drawn at most five hours tall.
+        let limit = last.addingTimeInterval(5 * 3600)
+        var cursor: CGFloat = 0
+        result.anchors.append((origin, 0))
+        for window in windows {
+            guard let start = window.start else {
+                result.blocks.append(Block(window: window, y: cursor, height: minimum))
+                cursor += minimum + gap
+                continue
+            }
+            let end = min(window.end ?? start.addingTimeInterval(3600), limit)
+            let y = max(cursor, CGFloat(start.timeIntervalSince(origin) / 3600) * perHour)
+            let height = max(minimum, CGFloat(end.timeIntervalSince(start) / 3600) * perHour - gap)
+            result.blocks.append(Block(window: window, y: y, height: height))
+            result.anchors.append((start, y))
+            result.anchors.append((end, y + height))
+            cursor = y + height + gap
+        }
+        result.height = max(cursor - gap, 0)
+        return result
+    }
+
+    var body: some View {
+        let layout = self.layout
+        ZStack(alignment: .topLeading) {
+            ForEach(hourMarks(layout)) { mark in
+                Text(Clock.time(mark.date, in: zone))
+                    .font(.caption2)
+                    .monospacedDigit()
+                    .foregroundStyle(Theme.muted)
+                    .frame(width: gutter - 8, alignment: .leading)
+                    .offset(y: mark.y - 7)
+                    .accessibilityHidden(true)
+            }
+            ForEach(layout.blocks) { block in
+                row(block)
+                    .frame(height: block.height)
+                    .padding(.leading, gutter)
+                    .offset(y: block.y)
+            }
+            if let y = layout.y(for: now) {
+                HStack(spacing: 0) {
+                    Circle().frame(width: 9, height: 9)
+                    Rectangle().frame(height: 2)
+                }
+                .foregroundStyle(Theme.nowLine)
+                .frame(width: gutter - 2)
+                .offset(y: y - 4.5)
+                .accessibilityHidden(true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .frame(height: layout.height, alignment: .top)
+    }
+
+    private struct Mark: Identifiable {
+        let date: Date
+        let y: CGFloat
+        var id: Date { date }
+    }
+
+    private func hourMarks(_ layout: Layout) -> [Mark] {
+        guard let first = layout.anchors.first?.date else { return [] }
+        let midnight = Clock.calendar(in: zone).startOfDay(for: first)
+        var marks: [Mark] = []
+        for hour in stride(from: 0, through: 48, by: 3) {
+            let date = midnight.addingTimeInterval(Double(hour) * 3600)
+            guard let y = layout.y(for: date) else { continue }
+            // Skip a label that would sit on top of the one before it.
+            if let previous = marks.last, y - previous.y < 16 { continue }
+            marks.append(Mark(date: date, y: y))
+        }
+        return marks
+    }
+
+    private func row(_ block: Block) -> some View {
+        let window = block.window
+        let done = isDone(window.prayer)
+        let open = window.contains(now)
+        let upcoming = window.start.map { $0 > now } ?? true
+        let fill = done ? Theme.doneFill : open ? Theme.now : Theme.idle
+        let ink = done ? Theme.doneInk : open ? Color.white : upcoming ? Theme.idleInk : Theme.muted
+        let times = [window.start, window.end].map { $0.map { Clock.time($0, in: zone) } ?? "—" }
+
+        return Button {
+            toggle(window.prayer)
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: window.prayer.symbol)
+                    .font(.subheadline)
+                    .frame(width: 22)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(window.prayer.name).font(.body.weight(.semibold))
+                    Text("\(times[0]) – \(times[1])")
+                        .font(.caption)
+                        .monospacedDigit()
+                        .opacity(0.85)
+                }
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                Spacer(minLength: 8)
+                Image(systemName: done ? "checkmark.circle.fill" : "circle")
+                    .font(.title2)
+                    .opacity(upcoming && !done ? 0.35 : 1)
+            }
+            .padding(.horizontal, 14)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .foregroundStyle(ink)
+            .background(fill, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .disabled(upcoming && !done)
+        .sensoryFeedback(.success, trigger: done)
+        .accessibilityLabel("\(window.prayer.name)\(open ? ", open now" : "")")
+        .accessibilityValue("\(done ? "Done. " : "")\(times[0]) to \(times[1])")
+        .accessibilityHint(done ? "Marks it not done" : "Marks it done")
+    }
+}

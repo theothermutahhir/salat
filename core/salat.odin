@@ -39,7 +39,7 @@ TWILIGHT := [Method][3]f64 {
 Solar_Event :: enum { Fajr, Sunrise, Dhuhr, Asr, Sunset, Maghrib, Isha }
 Solar_Hours :: [Solar_Event]f64
 
-// Standard solar coordinates and equation of time, adapted from Sprite's calculator.
+// Standard solar coordinates and equation of time.
 solar_position :: proc "contextless" (julian: f64) -> (declination, equation: f64) {
     days := julian - 2451545.0
     anomaly := math.to_radians(math.mod(357.529 + 0.98560028 * days, 360))
@@ -211,26 +211,4 @@ salat_reminders :: proc "c" (day: i32, settings: ^Settings, after: i64, starts, 
         }
     }
     return count
-}
-
-// Counts are indexed by civil day, beginning at first_day. An unfinished
-// current day leaves yesterday's streak intact until local midnight.
-@(export)
-salat_streak :: proc "c" (counts: [^]u8, length, first_day, today: i32) -> i32 {
-    if length <= 0 {
-        return 0
-    }
-    index := today - first_day
-    if index < 0 || index > length {
-        return 0
-    }
-    if index == length || counts[index] != 5 {
-        index -= 1
-    }
-    result: i32
-    for index >= 0 && counts[index] == 5 {
-        result += 1
-        index -= 1
-    }
-    return result
 }
