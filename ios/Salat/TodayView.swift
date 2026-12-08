@@ -121,7 +121,8 @@ struct TodayView: View {
                     }
                     .padding(28)
                 } else {
-                    VStack(alignment: .leading, spacing: 16) {
+                    // The day and the record of past days are separate things, so they sit well apart.
+                    VStack(alignment: .leading, spacing: 44) {
                         main
                         side
                     }
