@@ -66,6 +66,6 @@ extension View {
         padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
             .foregroundStyle(Theme.ink)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .pane(Theme.card, radius: 22)
     }
 }

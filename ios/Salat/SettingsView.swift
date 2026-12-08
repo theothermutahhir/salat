@@ -8,6 +8,9 @@ struct SettingsView: View {
     @State private var draft: Preferences
     @State private var name: String
     @State private var selectsCity = false
+    @AppStorage(Look.backdropKey) private var backdrop = Look.Backdrop.plain.rawValue
+    @AppStorage(Look.panesKey) private var panes = Look.Panes.solid.rawValue
+    @AppStorage(Look.rowKey) private var rowPattern = Look.RowPattern.subtle.rawValue
     @AppStorage(QiblaStyle.key) private var qibla = QiblaStyle.edge.rawValue
     let status: NotificationScheduler.Status
     let here: City?
@@ -71,6 +74,21 @@ struct SettingsView: View {
                     Text("Tahajjud")
                 } footer: {
                     Text(tahajjudNote)
+                }
+                Section {
+                    Picker("Background", selection: $backdrop) {
+                        ForEach(Look.Backdrop.allCases, id: \.rawValue) { Text($0.label).tag($0.rawValue) }
+                    }
+                    Picker("Cards and rows", selection: $panes) {
+                        ForEach(Look.Panes.allCases, id: \.rawValue) { Text($0.label).tag($0.rawValue) }
+                    }
+                    Picker("Pattern on the current prayer", selection: $rowPattern) {
+                        ForEach(Look.RowPattern.allCases, id: \.rawValue) { Text($0.label).tag($0.rawValue) }
+                    }
+                } header: {
+                    Text("Look")
+                } footer: {
+                    Text("These change straight away, without Save.")
                 }
                 Section("Qibla") {
                     Toggle("Show the qibla marker", isOn: Binding(get: { qibla != QiblaStyle.off.rawValue },

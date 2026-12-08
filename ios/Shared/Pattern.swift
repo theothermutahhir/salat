@@ -137,6 +137,8 @@ struct PatternBackground: View {
     let style: PatternStyle
     let color: Color
     var strength: Double = 0.3
+    /// The colour of the stars and bands: white over a prayer's colour, darker over paper.
+    var ink: Color = .white
 
     var body: some View {
         Canvas(rendersAsynchronously: false) { context, size in
@@ -155,19 +157,19 @@ struct PatternBackground: View {
             }
             var outline = large
             outline.addPath(small)
-            context.fill(large, with: .color(.white.opacity(strength * 0.5)))
+            context.fill(large, with: .color(ink.opacity(strength * 0.5)))
             context.fill(small, with: .color(Theme.second.opacity(strength * 0.9)))
             context.fill(hearts, with: .color(Theme.second.opacity(strength * 0.8)))
             context.stroke(goldEchoes, with: .color(Theme.sun.opacity(min(1, strength * 1.3))), lineWidth: 1)
-            context.stroke(paleEchoes, with: .color(.white.opacity(min(1, strength * 1.3))), lineWidth: 1)
+            context.stroke(paleEchoes, with: .color(ink.opacity(min(1, strength * 1.3))), lineWidth: 1)
             if style.band > 0 {
                 // A pale band with a dark core reads as ribbons crossing.
                 let wide = StrokeStyle(lineWidth: style.band, lineJoin: .round)
                 let core = StrokeStyle(lineWidth: max(0.6, style.band - 2.4), lineJoin: .round)
-                context.stroke(outline, with: .color(.white.opacity(min(1, strength * 2.2))), style: wide)
+                context.stroke(outline, with: .color(ink.opacity(min(1, strength * 2.2))), style: wide)
                 context.stroke(outline, with: .color(color), style: core)
             } else {
-                context.stroke(outline, with: .color(.white.opacity(min(1, strength * 1.6))), lineWidth: 1)
+                context.stroke(outline, with: .color(ink.opacity(min(1, strength * 1.6))), lineWidth: 1)
             }
         }
         .background(color)

@@ -15,6 +15,7 @@ struct TodayView: View {
     @State private var showsLocationNotice = false
     @State private var showsPause = false
     @AppStorage("introSeen") private var introSeen = false
+    @AppStorage(Look.backdropKey) private var backdrop = Look.Backdrop.plain.rawValue
     /// Set when launched for screenshots; names the screen to show.
     private static let demo = ProcessInfo.processInfo.environment["SALAT_DEMO"]
 
@@ -37,7 +38,7 @@ struct TodayView: View {
                     .padding(.top, 70)
                 }
             }
-            .background(Theme.paper)
+            .background { Backdrop(schedule: state.schedule) }
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     if state.preferences.city != nil {
@@ -46,7 +47,7 @@ struct TodayView: View {
                     Button("Settings", systemImage: "gearshape") { showsSettings = true }
                 }
             }
-            .toolbarBackground(Theme.paper, for: .navigationBar)
+            .toolbarBackground(backdrop == Look.Backdrop.plain.rawValue ? AnyShapeStyle(Theme.paper) : AnyShapeStyle(.ultraThinMaterial), for: .navigationBar)
         }
         .tint(Theme.primary)
         .sheet(isPresented: $showsSettings) {
@@ -190,7 +191,7 @@ struct TodayView: View {
         }
         .padding(14)
         .foregroundStyle(Theme.ink)
-        .background(Theme.idle, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .pane(Theme.idle, radius: 16)
     }
 
     /// An extra, kept apart from the five prayers: it can be ticked but never missed.

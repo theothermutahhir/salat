@@ -3,6 +3,8 @@ import SwiftUI
 /// The day drawn to scale: each prayer window is as tall as it is long, and a
 /// marker shows the present, so the time left is something you can see.
 struct DayTimeline: View {
+    @AppStorage(Look.rowKey) private var storedPattern = Look.RowPattern.subtle.rawValue
+    private var pattern: Look.RowPattern { Look.RowPattern(rawValue: storedPattern) ?? .subtle }
     let windows: [PrayerWindow]
     let now: Date
     let zone: TimeZone
@@ -191,11 +193,10 @@ struct DayTimeline: View {
                 // The part of an open prayer that has already passed is shaded, from the top down.
                 GeometryReader { proxy in
                     ZStack(alignment: .top) {
-                        if open, !done {
-                            // The header's pattern for this prayer, at a smaller scale.
-                            PatternBackground(style: smallPattern(for: window.prayer), color: fill, strength: 0.22)
-                        } else {
-                            fill
+                        PaneFill(tint: fill, shape: Rectangle(), strength: open && !done ? 0.8 : 0.5)
+                        if open, !done, pattern != .off {
+                            // The header's pattern for this prayer, smaller and faint.
+                            PatternBackground(style: smallPattern(for: window.prayer), color: .clear, strength: pattern.strength)
                         }
                         if open, !done, let start = window.start, let end = window.end, end > start {
                             Color.black.opacity(0.3)
