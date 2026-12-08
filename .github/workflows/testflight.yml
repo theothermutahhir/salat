@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       register:
-        description: First run, or after adding a capability. Lets Xcode register the App IDs, App Group and iCloud container.
+        description: First run only. Lets Xcode register the App IDs. The App Group and iCloud container are made by hand in the developer portal.
         type: boolean
         default: false
       upload:
@@ -22,7 +22,7 @@ permissions:
 
 jobs:
   ios:
-    runs-on: macos-15
+    runs-on: macos-26
     environment: testflight
     timeout-minutes: 45
     env:
