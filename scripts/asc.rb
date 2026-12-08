@@ -6,6 +6,7 @@
 #   asc.rb profiles          make fresh App Store profiles for the app, widget
 #                            and Watch app and install them. Needs BUNDLE_ID
 #                            and CERT_ID.
+#   asc.rb team              print the team id, read from an existing App ID
 #   asc.rb list FILE         write the ids of all certificates to FILE
 #   asc.rb new FILE          revoke development certificates not listed in FILE
 #
@@ -111,6 +112,8 @@ when "certificate"
   certificate(ARGV.fetch(1))
 when "profiles"
   profiles
+when "team"
+  puts all("#{API}/v1/bundleIds?limit=1").first&.dig("attributes", "seedId") || abort("No App ID on the account to read the team id from.")
 when "list"
   File.write(ARGV.fetch(1), all("#{API}/v1/certificates?limit=200").map { |c| c.fetch("id") }.join("\n"))
 when "new"
@@ -123,5 +126,5 @@ when "new"
     puts "no list from before the build; nothing revoked"
   end
 else
-  abort "usage: asc.rb certificate DIR | profiles | list FILE | new FILE"
+  abort "usage: asc.rb certificate DIR | profiles | team | list FILE | new FILE"
 end
