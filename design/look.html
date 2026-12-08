@@ -65,9 +65,13 @@
   <fieldset><legend>Appearance</legend><div class="opts" id="mode"></div></fieldset>
   <fieldset><legend>Typeface</legend><div class="opts" id="font"></div></fieldset>
   <fieldset><legend>Pattern</legend><div class="opts" id="tiling"></div></fieldset>
+  <fieldset><legend>Drawn as</legend><div class="opts" id="style"></div></fieldset>
   <fieldset><legend>Star angle <output id="angv"></output></legend><input id="angle" type="range" min="35" max="80" value="60"></fieldset>
-  <fieldset><legend>Tile size <output id="sizev"></output></legend><input id="size" type="range" min="28" max="110" value="62"></fieldset>
-  <fieldset><legend>Pattern strength <output id="strv"></output></legend><input id="strength" type="range" min="5" max="60" value="26"></fieldset>
+  <fieldset><legend>Tile size <output id="sizev"></output></legend><input id="size" type="range" min="36" max="140" value="84"></fieldset>
+  <fieldset><legend>Pattern strength <output id="strv"></output></legend><input id="strength" type="range" min="5" max="60" value="30"></fieldset>
+  <fieldset><legend>Detail inside the stars <output id="detv"></output></legend><input id="detail" type="range" min="0" max="4" value="2"></fieldset>
+  <fieldset><legend>Band width <output id="wtv"></output></legend><input id="weight" type="range" min="2" max="10" step="0.5" value="5"></fieldset>
+  <fieldset><legend>Consistency tiles</legend><div class="opts" id="tiles"></div></fieldset>
   <p><b>Consistency, not a tower.</b> Each prayer is a tile. Praying lights it; a missed one stays an outline; making it up later (qaza) fills it in a second colour, so repairing counts. The numbers are forgiving: this week's count, your run of prayers in a row, and your steadiest prayer, instead of one streak that resets to zero.</p>
 </aside>
 <div class="phone" id="phone">
@@ -103,32 +107,36 @@ const PALETTES = {
   Andalus:   { light: { bg: '#f4f6f1', card: '#ffffff', ink: '#10302c', primary: '#0f6b5c', second: '#2f8fd0', accent: '#d9534f', sun: '#f2b632' },
                dark:  { bg: '#081614', card: '#10241f', ink: '#e6f3ee', primary: '#1b8c78', second: '#4aa8e6', accent: '#ff7a70', sun: '#f2b632' } },
 };
-const state = { palette: 'Iznik', mode: 'light', font: 'Outfit', tiling: 'Octagons', angle: 60, size: 62, strength: 26 };
+const state = { palette: 'Andalus', mode: 'light', font: 'Jost', tiling: 'Rosettes', style: 'Both', tiles: 'Squares', angle: 60, size: 84, strength: 30, detail: 2, weight: 5 };
 const pick = (id, key, values) => { const box = document.getElementById(id); box.innerHTML = ''; for (const v of values) { const b = document.createElement('button'); b.textContent = v; b.setAttribute('aria-pressed', state[key] === v); b.onclick = () => { state[key] = v; build(); }; box.append(b); } };
 
 // A star grown inside a regular polygon (Hankin's "polygons in contact"): two lines leave the
-// middle of every edge at the contact angle and meet their neighbours.
-function star(cx, cy, apothem, n, rot, theta) {
+// middle of every edge at the contact angle and meet their neighbours. `k` shrinks it about
+// its centre, for the echoes drawn inside.
+function star(cx, cy, apothem, n, rot, theta, k = 1) {
   const d = (apothem * Math.cos(theta)) / Math.cos(Math.PI / n - theta), pts = [];
   for (let i = 0; i < n; i++) {
     const a = rot + (i * 2 * Math.PI) / n, b = a + Math.PI / n;
-    pts.push([cx + apothem * Math.cos(a), cy + apothem * Math.sin(a)], [cx + d * Math.cos(b), cy + d * Math.sin(b)]);
+    pts.push([cx + k * apothem * Math.cos(a), cy + k * apothem * Math.sin(a)], [cx + k * d * Math.cos(b), cy + k * d * Math.sin(b)]);
   }
   return pts;
 }
-function stars(tiling, w, h, s, theta) {
-  const out = [];
+// Each tiling is a list of regular polygons: centre, sides, apothem, rotation, and which of two groups.
+function polygons(tiling, w, h, s) {
+  const out = [], D = Math.PI / 180;
+  const lattice = (f) => { const dy = (s * Math.sqrt(3)) / 2; for (let j = -1; j * dy <= h + s; j++) for (let i = -1; i * s <= w + s; i++) f(i * s + (j & 1) * s / 2, j * dy); };
+  const triangles = (x, y, ap) => { for (const deg of [30, 90]) out.push({ x: x + (s / Math.sqrt(3)) * Math.cos(deg * D), y: y + (s / Math.sqrt(3)) * Math.sin(deg * D), n: 3, ap, rot: (deg + 180) * D, kind: 1 }); };
   if (tiling === 'Squares') {
-    for (let y = 0; y <= h + s; y += s) for (let x = 0; x <= w + s; x += s) out.push({ pts: star(x, y, s / 2, 4, 0, theta), kind: (Math.round(x / s) + Math.round(y / s)) % 2 });
+    for (let y = 0; y <= h + s; y += s) for (let x = 0; x <= w + s; x += s) out.push({ x, y, n: 4, ap: s / 2, rot: 0, kind: (Math.round(x / s) + Math.round(y / s)) % 2 });
   } else if (tiling === 'Hexagons') {
-    const r = s / 2, dy = Math.sqrt(3) * r;
-    for (let j = 0; j * dy <= h + s; j++) for (let x = (j % 2) * r; x <= w + s; x += s) out.push({ pts: star(x, j * dy, r, 6, 0, theta), kind: j % 2 });
-  } else {
+    lattice((x, y) => out.push({ x, y, n: 6, ap: s / 2, rot: 0, kind: 0 }));
+  } else if (tiling === 'Octagons') {
     const a = s * Math.tan(Math.PI / 8);
-    for (let y = 0; y <= h + s; y += s) for (let x = 0; x <= w + s; x += s) {
-      out.push({ pts: star(x, y, s / 2, 8, 0, theta), kind: 0 });
-      out.push({ pts: star(x + s / 2, y + s / 2, a / 2, 4, Math.PI / 4, Math.min(theta, Math.PI / 2.4)), kind: 1 });
-    }
+    for (let y = 0; y <= h + s; y += s) for (let x = 0; x <= w + s; x += s) { out.push({ x, y, n: 8, ap: s / 2, rot: 0, kind: 0 }); out.push({ x: x + s / 2, y: y + s / 2, n: 4, ap: a / 2, rot: Math.PI / 4, kind: 1 }); }
+  } else if (tiling === 'Rosettes') {   // twelve-sided tiles with triangles between
+    lattice((x, y) => { out.push({ x, y, n: 12, ap: s / 2, rot: 0, kind: 0 }); triangles(x, y, (s * Math.tan(15 * D)) / (2 * Math.sqrt(3))); });
+  } else {                               // Weave: hexagons touching at their corners, triangles between
+    lattice((x, y) => { out.push({ x, y, n: 6, ap: (s * Math.sqrt(3)) / 4, rot: 30 * D, kind: 0 }); triangles(x, y, s / (4 * Math.sqrt(3))); });
   }
   return out;
 }
@@ -138,14 +146,19 @@ function fit(canvas) { const r = canvas.getBoundingClientRect(), k = devicePixel
 function drawPattern(c) {
   const [ctx, w, h] = fit(document.getElementById('pattern'));
   ctx.fillStyle = c.primary; ctx.fillRect(0, 0, w, h);
-  const alpha = state.strength / 100;
-  for (const s of stars(state.tiling, w, h, state.size, (state.angle * Math.PI) / 180)) {
-    path(ctx, s.pts);
-    ctx.globalAlpha = alpha * (s.kind ? 0.9 : 0.55); ctx.fillStyle = s.kind ? c.second : '#ffffff'; ctx.fill();
-    ctx.globalAlpha = alpha * 1.6; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1; ctx.stroke();
-  }
+  const alpha = state.strength / 100, theta = (state.angle * Math.PI) / 180, polys = polygons(state.tiling, w, h, state.size);
+  const each = (f) => { for (const p of polys) f(p, (k) => star(p.x, p.y, p.ap, p.n, p.rot, p.n === 3 ? Math.min(theta, 50 * Math.PI / 180) : theta, k)); };
+  ctx.lineJoin = 'round';
+  if (state.style !== 'Strapwork') each((p, at) => { path(ctx, at(1)); ctx.globalAlpha = alpha * (p.kind ? 0.9 : 0.5); ctx.fillStyle = p.kind ? c.second : '#ffffff'; ctx.fill(); });
+  // Echoes: the same star again, smaller, inside the big tiles.
+  each((p, at) => { if (p.n < 6) return; for (let e = 1; e <= state.detail; e++) { const k = 1 - e * (0.78 / (state.detail + 1)); path(ctx, at(k)); ctx.globalAlpha = alpha * 1.3; ctx.strokeStyle = e % 2 ? c.sun : '#ffffff'; ctx.lineWidth = 1; ctx.stroke(); if (e === state.detail) { ctx.globalAlpha = alpha * 0.8; ctx.fillStyle = c.second; ctx.fill(); } } });
+  if (state.style !== 'Tiles') {
+    // Strapwork: a wide pale band with a dark core, so the lines read as ribbons crossing.
+    each((p, at) => { path(ctx, at(1)); ctx.globalAlpha = Math.min(1, alpha * 2.2); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = state.weight; ctx.stroke(); });
+    each((p, at) => { path(ctx, at(1)); ctx.globalAlpha = 1; ctx.strokeStyle = c.primary; ctx.lineWidth = Math.max(0.6, state.weight - 2.4); ctx.stroke(); });
+  } else each((p, at) => { path(ctx, at(1)); ctx.globalAlpha = Math.min(1, alpha * 1.6); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1; ctx.stroke(); });
   ctx.globalAlpha = 1;
-  const g = ctx.createLinearGradient(0, 0, w, 0); g.addColorStop(0, c.primary + 'e6'); g.addColorStop(0.75, c.primary + '33');
+  const g = ctx.createLinearGradient(0, 0, w, 0); g.addColorStop(0, c.primary + 'f0'); g.addColorStop(0.8, c.primary + '26');
   ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
 }
 // 28 days by 5 prayers. 1 prayed, 2 made up, 0 missed, -1 still to come.
@@ -154,27 +167,33 @@ const LOG = Array.from({ length: 28 }, (_, d) => Array.from({ length: 5 }, (_, p
   const x = Math.sin(d * 12.9898 + p * 78.233) * 43758.5453, r = x - Math.floor(x);
   return r < 0.72 + d * 0.006 ? 1 : r < 0.84 ? 2 : 0;
 }));
+// Plain tiles, in four blocks of a week, so the eye can count.
 function drawWall(c) {
-  const canvas = document.getElementById('wall'); canvas.style.height = Math.round((canvas.getBoundingClientRect().width / 28) * 5) + 'px';
-  const [ctx, w, h] = fit(canvas), s = Math.min(w / 28, h / 5), ox = (w - s * 28) / 2, theta = (state.angle * Math.PI) / 180;
+  const canvas = document.getElementById('wall'), gap = 8, cw = canvas.getBoundingClientRect().width, s = (cw - gap * 3) / 28;
+  canvas.style.height = Math.round(s * 5) + 'px';
+  const [ctx] = fit(canvas), r = s / 2 - 1.6;
   LOG.forEach((day, d) => day.forEach((v, p) => {
-    const cx = ox + s * (d + 0.5), cy = s * (p + 0.5);
-    path(ctx, star(cx, cy, s / 2 - 0.6, state.tiling === 'Hexagons' ? 6 : state.tiling === 'Octagons' ? 8 : 4, 0, theta));
+    const cx = s * (d + 0.5) + gap * Math.floor(d / 7), cy = s * (p + 0.5);
+    ctx.beginPath();
+    if (state.tiles === 'Dots') ctx.arc(cx, cy, r, 0, 7);
+    else if (state.tiles === 'Diamonds') { ctx.moveTo(cx, cy - r - 1); ctx.lineTo(cx + r + 1, cy); ctx.lineTo(cx, cy + r + 1); ctx.lineTo(cx - r - 1, cy); ctx.closePath(); }
+    else ctx.roundRect(cx - r, cy - r, r * 2, r * 2, r * 0.45);
     if (v > 0) { ctx.fillStyle = v === 1 ? c.primary : c.sun; ctx.fill(); }
-    else { ctx.strokeStyle = v === 0 ? c.accent : c.ink + '30'; ctx.lineWidth = 1; ctx.stroke(); }
+    else if (v === 0) { ctx.strokeStyle = c.accent; ctx.lineWidth = 1.4; ctx.stroke(); }
+    else { ctx.fillStyle = c.ink + '14'; ctx.fill(); }
   }));
 }
 function build() {
   pick('palette', 'palette', Object.keys(PALETTES)); pick('mode', 'mode', ['light', 'dark']);
-  pick('font', 'font', ['Outfit', 'Jost', 'Lexend', 'Urbanist']); pick('tiling', 'tiling', ['Octagons', 'Squares', 'Hexagons']);
+  pick('font', 'font', ['Outfit', 'Jost', 'Lexend', 'Urbanist']); pick('tiling', 'tiling', ['Rosettes', 'Weave', 'Octagons', 'Hexagons', 'Squares']); pick('style', 'style', ['Tiles', 'Strapwork', 'Both']); pick('tiles', 'tiles', ['Squares', 'Dots', 'Diamonds']);
   const c = PALETTES[state.palette][state.mode], phone = document.getElementById('phone');
   for (const [k, v] of Object.entries(c)) phone.style.setProperty('--' + k, v);
   phone.style.setProperty('--font', state.font);
-  for (const k of ['angle', 'size', 'strength']) state[k] = Number(document.getElementById(k).value);
-  document.getElementById('angv').textContent = state.angle + '°'; document.getElementById('sizev').textContent = state.size; document.getElementById('strv').textContent = state.strength + '%';
+  for (const k of ['angle', 'size', 'strength', 'detail', 'weight']) state[k] = Number(document.getElementById(k).value);
+  document.getElementById('angv').textContent = state.angle + '°'; document.getElementById('sizev').textContent = state.size; document.getElementById('strv').textContent = state.strength + '%'; document.getElementById('detv').textContent = state.detail; document.getElementById('wtv').textContent = state.weight;
   drawPattern(c); drawWall(c);
 }
-for (const k of ['angle', 'size', 'strength']) document.getElementById(k).oninput = build;
+for (const k of ['angle', 'size', 'strength', 'detail', 'weight']) document.getElementById(k).oninput = build;
 document.fonts.ready.then(build); build();
 </script>
 </body>

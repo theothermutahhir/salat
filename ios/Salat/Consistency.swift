@@ -29,6 +29,7 @@ struct ConsistencyCard: View {
     let standing: Standing
     let since: Int32
     let latestStarted: Int
+    let lastEnded: Int
 
     private let days = 28
 
@@ -54,27 +55,35 @@ struct ConsistencyCard: View {
         .card()
     }
 
+    /// Plain tiles in four blocks of a week, so the eye can count them.
     private var wall: some View {
-        Canvas { context, size in
-            let tile = min(size.width / CGFloat(days), size.height / 5)
-            let left = (size.width - tile * CGFloat(days)) / 2
-            for column in 0..<days {
-                let day = standing.today - Int32(days - 1 - column)
-                for prayer in Prayer.allCases {
-                    let center = CGPoint(x: left + tile * (CGFloat(column) + 0.5), y: tile * (CGFloat(prayer.rawValue) + 0.5))
-                    let star = StarGeometry.star(center: center, apothem: tile / 2 - 0.6, sides: 8, angle: .pi / 3)
-                    let due = day >= since && PrayerLog.position(prayer, on: day) <= latestStarted
-                    switch log.mark(prayer, on: day) {
-                    case .prayed, .cleared: context.fill(star, with: .color(Theme.primary))
-                    case .madeUp: context.fill(star, with: .color(Theme.sun))
-                    case .none:
-                        let open = PrayerLog.position(prayer, on: day) > latestStarted - 1 && day == standing.today
-                        context.stroke(star, with: .color(due && !open ? Theme.accent : Theme.muted.opacity(0.3)), lineWidth: 1)
+        let gap: CGFloat = 8
+        return GeometryReader { proxy in
+            let tile = (proxy.size.width - gap * 3) / CGFloat(days)
+            Canvas { context, _ in
+                for column in 0..<days {
+                    let day = standing.today - Int32(days - 1 - column)
+                    for prayer in Prayer.allCases {
+                        let x = tile * CGFloat(column) + gap * CGFloat(column / 7)
+                        let box = CGRect(x: x, y: tile * CGFloat(prayer.rawValue), width: tile, height: tile).insetBy(dx: 1.6, dy: 1.6)
+                        let shape = Path(roundedRect: box, cornerRadius: box.width * 0.22)
+                        let position = PrayerLog.position(prayer, on: day)
+                        switch log.mark(prayer, on: day) {
+                        case .prayed, .cleared: context.fill(shape, with: .color(Theme.primary))
+                        case .madeUp: context.fill(shape, with: .color(Theme.sun))
+                        case .none:
+                            // Missed once its window has closed; otherwise not due yet, or before first use.
+                            if day >= since, position < latestStarted || (position == latestStarted && position <= lastEnded) {
+                                context.stroke(shape, with: .color(Theme.accent), lineWidth: 1.4)
+                            } else {
+                                context.fill(shape, with: .color(Theme.ink.opacity(0.08)))
+                            }
+                        }
                     }
                 }
             }
         }
-        .aspectRatio(CGFloat(days) / 5, contentMode: .fit)
+        .aspectRatio(CGFloat(days) / 5 * 1.04, contentMode: .fit)
         .accessibilityElement()
         .accessibilityLabel("Prayers over the last four weeks")
         .accessibilityValue("\(standing.weekDone) of \(standing.weekDue) this week, \(standing.missed.count) to make up")

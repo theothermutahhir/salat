@@ -21,32 +21,32 @@ extension Color {
     }
 }
 
-/// Iznik tile colours: cobalt, turquoise and coral on a warm white.
+/// Andalus colours: deep green, sky blue and coral on a cool white.
 enum Theme {
-    static let paper = Color(light: 0xf5f2ea, dark: 0x0b1322)
-    static let card = Color(light: 0xffffff, dark: 0x131f36)
-    static let ink = Color(light: 0x14233b, dark: 0xeaf0fa)
-    static let muted = Color(light: 0x5d6880, dark: 0x93a0b8)
-    static let idle = Color(light: 0xebe8e0, dark: 0x17233a)
-    static let idleInk = Color(light: 0x33405a, dark: 0xc3cde0)
-    static let doneFill = Color(light: 0xcfebea, dark: 0x15393f)
-    static let doneInk = Color(light: 0x0a6f6d, dark: 0x6fd9d3)
-    static let primary = Color(light: 0x1d4fa3, dark: 0x2f66c4)
-    static let second = Color(light: 0x0e9c99, dark: 0x27b8b2)
-    static let accent = Color(light: 0xe4573d, dark: 0xff7a5c)
-    static let sun = Color(hex: 0xf5b83d)
+    static let paper = Color(light: 0xf4f6f1, dark: 0x081614)
+    static let card = Color(light: 0xffffff, dark: 0x10241f)
+    static let ink = Color(light: 0x10302c, dark: 0xe6f3ee)
+    static let muted = Color(light: 0x5a6e69, dark: 0x8fa8a1)
+    static let idle = Color(light: 0xe6ebe5, dark: 0x142b26)
+    static let idleInk = Color(light: 0x2c4540, dark: 0xbfd3cd)
+    static let doneFill = Color(light: 0xd5e8f5, dark: 0x16344a)
+    static let doneInk = Color(light: 0x1f6fa8, dark: 0x7cc4f2)
+    static let primary = Color(light: 0x0f6b5c, dark: 0x1b8c78)
+    static let second = Color(light: 0x2f8fd0, dark: 0x4aa8e6)
+    static let accent = Color(light: 0xd9534f, dark: 0xff7a70)
+    static let sun = Color(hex: 0xf2b632)
     static let onSun = Color(hex: 0x2a1c00)
 
     static let now = primary
     static let nowLine = accent
-    static let warm = Color(light: 0xc9452c, dark: 0xff8a6e)
+    static let warm = Color(light: 0xc2413d, dark: 0xff8a80)
 
-    /// Outfit, a geometric sans, scaled with Dynamic Type.
+    /// Jost, a geometric sans, scaled with Dynamic Type.
     static func font(_ style: Font.TextStyle, weight: Font.Weight = .regular) -> Font {
         let name = switch weight {
-        case .semibold, .bold, .heavy, .black: "Outfit-SemiBold"
-        case .medium: "Outfit-Medium"
-        default: "Outfit-Regular"
+        case .semibold, .bold, .heavy, .black: "JostRoman-SemiBold"
+        case .medium: "JostRoman-Medium"
+        default: "JostRoman-Regular"
         }
         return .custom(name, size: size(style), relativeTo: style)
     }
@@ -70,11 +70,11 @@ enum Theme {
     /// Each prayer has its own card colour and pattern.
     static func color(for prayer: Prayer) -> Color {
         switch prayer {
-        case .fajr: Color(hex: 0x0e8f96)
-        case .dhuhr: Color(hex: 0x1d4fa3)
-        case .asr: Color(hex: 0x2a5fbf)
-        case .maghrib: Color(hex: 0xc9472f)
-        case .isha: Color(hex: 0x1a2a66)
+        case .fajr: Color(hex: 0x1f6f9c)
+        case .dhuhr: Color(hex: 0x0f6b5c)
+        case .asr: Color(hex: 0x14806c)
+        case .maghrib: Color(hex: 0xb8483f)
+        case .isha: Color(hex: 0x123a4f)
         }
     }
 }

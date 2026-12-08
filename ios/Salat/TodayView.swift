@@ -79,7 +79,8 @@ struct TodayView: View {
                             toggle: { toggle($0, on: moment.day, now: now) })
             }
             let side = VStack(alignment: .leading, spacing: 16) {
-                ConsistencyCard(log: log, standing: standing, since: state.since, latestStarted: moment.latestStarted)
+                ConsistencyCard(log: log, standing: standing, since: state.since, latestStarted: moment.latestStarted,
+                                lastEnded: moment.lastEnded)
                 if !standing.missed.isEmpty { QazaCard(missed: standing.missed) { showsQaza = true } }
                 FamilyCard(today: moment.day, mine: log.mask(on: moment.day), run: standing.run) { showsCircle = true }
                 if let ayah = Ayah.of(day: moment.day) { AyahCard(ayah: ayah) }
