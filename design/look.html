@@ -146,7 +146,7 @@ const mix = (a, b, t) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(
 // Each prayer has its own header colour and pattern, taken from the palette.
 const PRAYERS = {
   Fajr:    { time: '06:35 – 08:36', color: (c) => mix(c.second, '#0b2a4a', 0.35), tiling: 'Hexagons' },
-  Dhuhr:   { time: '12:33 – 14:08', color: (c) => mix(c.sun, '#b8451a', 0.72), tiling: 'Rosettes' },
+  Dhuhr:   { time: '12:33 – 14:08', color: (c) => mix(c.sun, '#c8581a', 0.45), tiling: 'Rosettes' },
   Asr:     { time: '14:08 – 16:28', color: (c) => mix(c.primary, c.second, 0.45), tiling: 'Octagons' },
   Maghrib: { time: '16:28 – 18:19', color: (c) => mix(c.accent, '#5b2a86', 0.6), tiling: 'Weave' },
   Isha:    { time: '18:19 – 23:30', color: (c) => mix(c.primary, '#0a1030', 0.65), tiling: 'Rosettes' },
@@ -212,7 +212,7 @@ function build() {
   phone.style.setProperty('--font', state.font);
   for (const k of ['angle', 'size', 'strength', 'detail', 'weight']) state[k] = Number(document.getElementById(k).value);
   document.getElementById('angv').textContent = state.angle + '°'; document.getElementById('sizev').textContent = state.size; document.getElementById('strv').textContent = state.strength + '%'; document.getElementById('detv').textContent = state.detail; document.getElementById('wtv').textContent = state.weight;
-  const pr = PRAYERS[state.prayer]; document.getElementById('pname').textContent = state.prayer; document.getElementById('pcta').textContent = 'I prayed ' + state.prayer; document.getElementById('pleft').textContent = '1 h 12 min left · until ' + pr.time.split(' – ')[1];
+  const pr = PRAYERS[state.prayer]; document.getElementById('pname').textContent = state.prayer; document.getElementById('pcta').textContent = 'I prayed ' + state.prayer; document.getElementById('pcta').style.background = state.prayer === 'Dhuhr' ? '#fffaf0' : ''; document.getElementById('pleft').textContent = '1 h 12 min left · until ' + pr.time.split(' – ')[1];
   document.querySelectorAll('.rows .r').forEach((row) => { const open = row.dataset.p === state.prayer; row.classList.toggle('open', open); row.style.background = open ? pr.color(c) : ''; });
   drawPattern(c); drawWall(c);
 }

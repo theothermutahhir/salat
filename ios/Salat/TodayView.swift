@@ -231,7 +231,7 @@ struct NowCard: View {
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 14)
                         .foregroundStyle(done ? Color.white : Theme.onSun)
-                        .background(done ? Color.white.opacity(0.2) : Theme.sun,
+                        .background(done ? Color.white.opacity(0.2) : slot.window.prayer == .dhuhr ? Color(hex: 0xfffaf0) : Theme.sun,
                                     in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                 }
                 .buttonStyle(.plain)

@@ -71,7 +71,7 @@ enum Theme {
     static func color(for prayer: Prayer) -> Color {
         switch prayer {
         case .fajr: Color(hex: 0x1f6f9c)
-        case .dhuhr: Color(hex: 0xc8581e)
+        case .dhuhr: Color(hex: 0xdd8a24)
         case .asr: Color(hex: 0x14806c)
         case .maghrib: Color(hex: 0x8e3f7d)
         case .isha: Color(hex: 0x123a4f)
