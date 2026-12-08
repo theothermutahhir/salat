@@ -76,10 +76,12 @@ final class AppState: ObservableObject {
         store(buckets: Set(slots.map { Storage.bucket($0.day) }))
     }
 
-    /// Pauses from today for a number of days, today included.
+    /// Pauses for a number of days counted from today, today included.
     func pause(days: Int, from today: Int32) {
+        // Changing a running pause keeps the day it began.
+        let from = log.pause(on: today)?.from ?? today
         var pauses = log.pauses.filter { $0.until < today }
-        pauses.append(Pause(from: today, until: today + Int32(max(1, days)) - 1))
+        pauses.append(Pause(from: from, until: today + Int32(max(1, days)) - 1))
         store(pauses)
     }
 

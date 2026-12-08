@@ -37,7 +37,10 @@ struct TodayView: View {
             }
             .background(Theme.paper)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    if state.preferences.city != nil {
+                        Button("Pause", systemImage: "pause.circle") { showsPause = true }
+                    }
                     Button("Settings", systemImage: "gearshape") { showsSettings = true }
                 }
             }
@@ -92,19 +95,13 @@ struct TodayView: View {
                         toggle: { toggle($0.window, on: $0.day, now: now) })
                 DayTimeline(windows: moment.today, now: now, zone: city.timeZone,
                             mark: { log.mark($0, on: moment.day) },
-                            toggle: { toggle($0, on: moment.day, now: now) })
-                if !log.isPaused(moment.day) {
-                    Button("Pause for a few days", systemImage: "pause.circle") { showsPause = true }
-                        .font(Theme.font(.subheadline, weight: .medium))
-                        .frame(maxWidth: .infinity)
-                }
+                            set: { state.set($1, $0.prayer, on: moment.day) })
             }
             let side = VStack(alignment: .leading, spacing: 16) {
                 ConsistencyCard(log: log, standing: standing, since: state.since, latestStarted: moment.latestStarted,
                                 lastEnded: moment.lastEnded)
                 if !standing.missed.isEmpty { QazaCard(missed: standing.missed) { showsQaza = true } }
                 FamilyCard(today: moment.day, mine: log.mask(on: moment.day), run: standing.run) { showsCircle = true }
-                if let ayah = Ayah.of(day: moment.day) { AyahCard(ayah: ayah) }
                 Text(state.preferences.method.label + " · " + state.preferences.asr.label + " Asr")
                     .font(Theme.font(.footnote))
                     .foregroundStyle(Theme.muted)
@@ -126,7 +123,10 @@ struct TodayView: View {
             }
             .frame(maxWidth: .infinity)
             .sheet(isPresented: $showsPause) {
-                PauseSheet(zone: city.timeZone) { state.pause(days: $0, from: moment.day) }.tint(Theme.primary)
+                PauseSheet(current: log.pause(on: moment.day), today: moment.day, zone: city.timeZone,
+                           pause: { state.pause(days: $0, from: moment.day) },
+                           resume: { state.resume(on: moment.day) })
+                    .tint(Theme.primary)
             }
             .sheet(isPresented: $showsQaza) {
                 QazaSheet(lastEnded: moment.lastEnded, zone: city.timeZone).tint(Theme.primary)
@@ -176,7 +176,7 @@ struct TodayView: View {
                 Text("Until \(last). Nothing counts as missed.").font(Theme.font(.footnote)).foregroundStyle(Theme.muted)
             }
             Spacer(minLength: 8)
-            Button("Resume") { state.resume(on: today) }
+            Button("Change") { showsPause = true }
                 .font(Theme.font(.footnote, weight: .semibold))
                 .buttonStyle(.bordered)
                 .buttonBorderShape(.capsule)

@@ -11,7 +11,7 @@ struct IntroView: View {
     let hasCity: Bool
     let finish: (City?) -> Void
 
-    private let last = 4
+    private let last = 5
 
     var body: some View {
         VStack(spacing: 0) {
@@ -31,11 +31,16 @@ struct IntroView: View {
                     tilesSample
                 }
                 .tag(2)
-                step(prayer: .maghrib, title: "Together, and a verse a day",
-                     text: "Start a circle with family or friends to see each other's five prayers for the day. Every day there is also one short ayah to read.") {
+                step(prayer: .maghrib, title: "Together",
+                     text: "Start a circle with family or friends and send them the link. You see each other's five prayers for the day and how many each of you has prayed in a row.") {
                     circleSample
                 }
                 .tag(3)
+                step(prayer: .fajr, title: "Qibla on the edge",
+                     text: "While the app is open, a gold marker runs around the edge of the screen and points to the qibla. Hold the phone flat and turn until the marker sits at the top.") {
+                    Image(systemName: "location.north.line.fill").font(.system(size: 84)).foregroundStyle(Theme.sun)
+                }
+                .tag(4)
                 step(prayer: .isha, title: "Where are you?",
                      text: "Prayer times depend on where you are. With your location, Salat sets your city for you and warns you when you travel somewhere the times are different. Your location stays on this device.") {
                     Image(systemName: "location.circle.fill").font(.system(size: 84)).foregroundStyle(Theme.sun)

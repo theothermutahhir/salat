@@ -7,7 +7,10 @@ struct DayTimeline: View {
     let now: Date
     let zone: TimeZone
     let mark: (Prayer) -> Mark
-    let toggle: (PrayerWindow) -> Void
+    /// Records a prayer as prayed on time, made up later, or not prayed.
+    let set: (PrayerWindow, Mark) -> Void
+
+    @State private var asking: PrayerWindow?
 
     private let perHour: CGFloat = 26
     private let minimum: CGFloat = 48
@@ -92,18 +95,27 @@ struct DayTimeline: View {
                     .offset(y: block.y)
             }
             if let y = layout.y(for: now) {
+                // The present, drawn across the whole day and over the prayers.
                 HStack(spacing: 0) {
                     Circle().frame(width: 9, height: 9)
                     Rectangle().frame(height: 2)
                 }
                 .foregroundStyle(Theme.nowLine)
-                .frame(width: gutter - 2)
+                .shadow(color: Theme.paper.opacity(0.9), radius: 1.5)
+                .frame(maxWidth: .infinity)
                 .offset(y: y - 4.5)
+                .allowsHitTesting(false)
                 .accessibilityHidden(true)
             }
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
         .frame(height: layout.height, alignment: .top)
+        .confirmationDialog(asking.map { "\($0.prayer.name) has passed" } ?? "",
+                            isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } }),
+                            titleVisibility: .visible) {
+            Button("I prayed it on time") { if let asking { set(asking, .prayed) } }
+            Button("I made it up later") { if let asking { set(asking, .madeUp) } }
+        }
     }
 
     private struct HourMark: Identifiable {
@@ -144,7 +156,8 @@ struct DayTimeline: View {
         let times = [window.start, window.end].map { $0.map { Clock.time($0, in: zone) } ?? "—" }
 
         return Button {
-            toggle(window)
+            // An open prayer is simply prayed. One that has passed could mean either thing, so it asks.
+            if done { set(window, .none) } else if missed { asking = window } else { set(window, .prayed) }
         } label: {
             HStack(spacing: 10) {
                 Image(systemName: window.prayer.symbol)
@@ -153,10 +166,9 @@ struct DayTimeline: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(window.prayer.name).font(Theme.font(.body, weight: .semibold))
-                    Text(state == .madeUp ? "Made up" : missed ? "Missed · tap when made up" : "\(times[0]) – \(times[1])")
-                        .font(Theme.font(.caption))
+                    Text("\(state == .madeUp ? "Made up · " : missed ? "Missed · " : "")\(times[0]) – \(times[1])")
+                        .font(Theme.font(.subheadline, weight: .medium))
                         .monospacedDigit()
-                        .opacity(0.85)
                 }
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
@@ -174,9 +186,16 @@ struct DayTimeline: View {
         .buttonStyle(.plain)
         // Not .disabled, which would grey the row out further.
         .allowsHitTesting(!upcoming || done)
+        .contextMenu {
+            if !upcoming || done {
+                Button("I prayed it on time", systemImage: "checkmark.circle") { set(window, .prayed) }
+                if !open { Button("I made it up later", systemImage: "arrow.uturn.backward.circle") { set(window, .madeUp) } }
+                if done { Button("Not prayed", systemImage: "circle", role: .destructive) { set(window, .none) } }
+            }
+        }
         .sensoryFeedback(.success, trigger: done)
         .accessibilityLabel("\(window.prayer.name)\(open ? ", open now" : "")")
         .accessibilityValue("\(state == .madeUp ? "Made up. " : done ? "Prayed. " : missed ? "Missed. " : "")\(times[0]) to \(times[1])")
-        .accessibilityHint(done ? "Marks it not done" : "Marks it done")
+        .accessibilityHint(done ? "Marks it not done" : missed ? "Asks whether you prayed on time or made it up" : "Marks it prayed")
     }
 }

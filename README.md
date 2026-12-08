@@ -6,7 +6,6 @@ A prayer tracker for iPhone, iPad and Apple Watch, built for people who lose tra
 - **Reminders** when a window starts and when it is about to end, each switched on separately.
 - **Checkmarks, streaks and the Prayer Tower.** Five prayers make a streak day. Every prayer adds a brick to a tower that climbs past real landmarks.
 - **Family and friends.** Start a circle, send the link, and see each other's checkmarks and streaks for the day.
-- **Ayah of the day**, in Arabic and English.
 - **Widgets** for the Home Screen, and an Apple Watch app that shows the day and marks prayers done.
 
 ## How it is put together
@@ -47,6 +46,4 @@ The **ci** workflow builds the app for the simulator on every push, and **iOS si
 ## Credits
 
 - Prayer time conventions follow [PrayTimes](https://praytimes.org/docs/methods).
-- Quran text: [Tanzil Project](https://tanzil.net), Uthmani text, CC BY 3.0.
-- English translation by Talal Itani, [ClearQuran.com](https://clearquran.com), CC BY-ND 4.0.
 - Landmark photos are CC0 or public domain; see [the list](ios/Tower/Tower.xcassets/TowerLandmarks.dataset/landmarks.json).

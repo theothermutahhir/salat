@@ -21,6 +21,27 @@ final class LocationWatcher: NSObject, ObservableObject, CLLocationManagerDelega
         manager.desiredAccuracy = kCLLocationAccuracyKilometer
     }
 
+    /// Which way the top of the device points, in degrees clockwise from north. Nil without a compass.
+    @Published private(set) var heading: Double?
+
+    /// The compass needs no permission. With location allowed it reports true north, otherwise magnetic.
+    func watchHeading(_ on: Bool) {
+        guard CLLocationManager.headingAvailable() else { return }
+        if on {
+            manager.headingFilter = 1
+            manager.startUpdatingHeading()
+        } else {
+            manager.stopUpdatingHeading()
+            heading = nil
+        }
+    }
+
+    nonisolated func locationManager(_ manager: CLLocationManager, didUpdateHeading newHeading: CLHeading) {
+        guard newHeading.headingAccuracy >= 0 else { return }
+        let value = newHeading.trueHeading >= 0 ? newHeading.trueHeading : newHeading.magneticHeading
+        Task { @MainActor in self.heading = value }
+    }
+
     enum Access { case undecided, allowed, refused }
 
     /// Whether the person has answered the system's location question.

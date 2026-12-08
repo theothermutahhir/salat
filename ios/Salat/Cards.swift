@@ -1,33 +1,5 @@
 import SwiftUI
 
-struct AyahCard: View {
-    let ayah: Ayah
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text("Ayah of the day").font(Theme.font(.subheadline, weight: .semibold))
-                Spacer()
-                ShareLink(item: "\(ayah.arabic)\n\n\(ayah.text)\n\(ayah.reference)") {
-                    Image(systemName: "square.and.arrow.up")
-                }
-                .accessibilityLabel("Share this ayah")
-            }
-            Text(ayah.arabic)
-                .font(Theme.font(.title2))
-                .lineSpacing(10)
-                .multilineTextAlignment(.trailing)
-                .frame(maxWidth: .infinity, alignment: .trailing)
-                .environment(\.layoutDirection, .rightToLeft)
-                .environment(\.locale, Locale(identifier: "ar"))
-            Text(ayah.text).font(Theme.font(.body, weight: .regular))
-            Text(ayah.reference).font(Theme.font(.caption)).foregroundStyle(Theme.muted)
-        }
-        .card()
-    }
-}
-
-/// How the people in your circles are doing today, with you among them.
 struct FamilyCard: View {
     @EnvironmentObject private var circles: CircleStore
     @EnvironmentObject private var state: AppState

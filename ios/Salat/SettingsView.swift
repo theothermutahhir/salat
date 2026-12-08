@@ -68,8 +68,6 @@ struct SettingsView: View {
                     Text("Shown to the people in your circles.")
                 }
                 Section("About") {
-                    Link("Quran text: Tanzil Project", destination: URL(string: "https://tanzil.net")!)
-                    Link("Translation by Talal Itani, ClearQuran.com", destination: URL(string: "https://clearquran.com")!)
                     Link("Prayer time conventions: PrayTimes", destination: URL(string: "https://praytimes.org/docs/methods")!)
                 }
                 .font(.footnote)

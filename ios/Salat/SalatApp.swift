@@ -19,7 +19,14 @@ struct SalatApp: App {
                 .environmentObject(location)
                 .environment(\.font, Theme.font(.body))
                 .task { await refresh() }
+                .overlay {
+                    if let city = state.preferences.city, let heading = location.heading {
+                        QiblaEdge(turn: Qibla.bearing(from: city) - heading)
+                    }
+                }
+                .onAppear { location.watchHeading(true) }
                 .onChange(of: scenePhase) { _, phase in
+                    location.watchHeading(phase == .active)
                     if phase == .active { Task { await refresh() } }
                 }
                 .onChange(of: state.preferences) { _, _ in reschedule() }

@@ -239,11 +239,13 @@ struct QazaSheet: View {
             }
             HStack(spacing: 6) {
                 ForEach(prayers) { prayer in
-                    Button(prayer.name) { state.set(.madeUp, prayer, on: day) }
-                        .buttonStyle(.bordered)
-                        .buttonBorderShape(.capsule)
-                        .controlSize(.small)
-                        .accessibilityHint("Marks it made up")
+                    Menu(prayer.name) {
+                        Button("I made it up", systemImage: "arrow.uturn.backward.circle") { state.set(.madeUp, prayer, on: day) }
+                        Button("I prayed it on time", systemImage: "checkmark.circle") { state.set(.prayed, prayer, on: day) }
+                    }
+                    .buttonStyle(.bordered)
+                    .buttonBorderShape(.capsule)
+                    .controlSize(.small)
                 }
             }
         }
@@ -292,30 +294,48 @@ struct QazaSheet: View {
     }
 }
 
-/// Asks how many days to pause for.
+/// Starts a pause, or changes or ends the one that is running.
 struct PauseSheet: View {
     @Environment(\.dismiss) private var dismiss
-    @State private var days = 7
+    @State private var days: Int
+    let current: Pause?
     let zone: TimeZone
     let pause: (Int) -> Void
+    let resume: () -> Void
+
+    init(current: Pause?, today: Int32, zone: TimeZone, pause: @escaping (Int) -> Void, resume: @escaping () -> Void) {
+        self.current = current
+        self.zone = zone
+        self.pause = pause
+        self.resume = resume
+        _days = State(initialValue: current.map { Int($0.until - today) + 1 } ?? 7)
+    }
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
                     Stepper(value: $days, in: 1...40) {
-                        LabeledContent("Pause for", value: days == 1 ? "1 day" : "\(days) days")
+                        LabeledContent(current == nil ? "Pause for" : "Days left", value: days == 1 ? "1 day" : "\(days) days")
                     }
                 } footer: {
-                    Text("Prayer times stay visible. Until \(last), nothing counts as missed and no reminders are sent. You can resume earlier.")
+                    Text("Prayer times stay visible. Until \(last), nothing counts as missed and no reminders are sent.")
+                }
+                if current != nil {
+                    Section {
+                        Button("End pause now", role: .destructive) {
+                            resume()
+                            dismiss()
+                        }
+                    }
                 }
             }
-            .navigationTitle("Pause")
+            .navigationTitle(current == nil ? "Pause" : "Paused")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Pause") {
+                    Button(current == nil ? "Pause" : "Save") {
                         pause(days)
                         dismiss()
                     }
