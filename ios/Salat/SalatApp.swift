@@ -17,7 +17,7 @@ struct SalatApp: App {
                 .environmentObject(state)
                 .environmentObject(circles)
                 .environmentObject(location)
-                .environment(\.font, Theme.font(Theme.font(.body)))
+                .environment(\.font, Theme.font(.body))
                 .task { await refresh() }
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active { Task { await refresh() } }

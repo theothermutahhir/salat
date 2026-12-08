@@ -37,7 +37,7 @@ struct ConsistencyCard: View {
             HStack(alignment: .firstTextBaseline) {
                 Text("Your last four weeks").font(Theme.font(.headline, weight: .semibold))
                 Spacer()
-                Text("one tile per prayer").font(Theme.font(Theme.font(.caption))).foregroundStyle(Theme.muted)
+                Text("one tile per prayer").font(Theme.font(.caption)).foregroundStyle(Theme.muted)
             }
             wall
             HStack(spacing: 14) {
@@ -88,7 +88,7 @@ struct ConsistencyCard: View {
                 .frame(width: 10, height: 10)
             Text(label)
         }
-        .font(Theme.font(Theme.font(.caption)))
+        .font(Theme.font(.caption))
         .foregroundStyle(Theme.muted)
         .accessibilityHidden(true)
     }
@@ -96,7 +96,7 @@ struct ConsistencyCard: View {
     private func stat(_ value: String, _ label: String) -> some View {
         VStack(alignment: .leading, spacing: 1) {
             Text(value).font(Theme.font(.title3, weight: .semibold)).monospacedDigit()
-            Text(label).font(Theme.font(Theme.font(.caption))).foregroundStyle(Theme.muted)
+            Text(label).font(Theme.font(.caption)).foregroundStyle(Theme.muted)
         }
         .lineLimit(1)
         .minimumScaleFactor(0.7)
@@ -117,7 +117,7 @@ struct QazaCard: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(missed.count == 1 ? "1 prayer to make up" : "\(missed.count) prayers to make up")
                     .font(Theme.font(.headline, weight: .semibold))
-                Text(Self.breakdown(missed)).font(Theme.font(Theme.font(.footnote))).foregroundStyle(Theme.muted)
+                Text(Self.breakdown(missed)).font(Theme.font(.footnote)).foregroundStyle(Theme.muted)
             }
             Spacer()
             Button("Qaza", action: open)

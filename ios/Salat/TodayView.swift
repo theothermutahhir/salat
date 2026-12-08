@@ -84,7 +84,7 @@ struct TodayView: View {
                 FamilyCard(today: moment.day, mine: log.mask(on: moment.day), run: standing.run) { showsCircle = true }
                 if let ayah = Ayah.of(day: moment.day) { AyahCard(ayah: ayah) }
                 Text(state.preferences.method.label + " · " + state.preferences.asr.label + " Asr")
-                    .font(Theme.font(Theme.font(.footnote)))
+                    .font(Theme.font(.footnote))
                     .foregroundStyle(Theme.muted)
             }
             Group {
@@ -135,7 +135,7 @@ struct TodayView: View {
                 }
             }
             Text("\(displayDate(now, in: city)) · \(state.log.count(on: moment.day)) of 5 prayed")
-                .font(Theme.font(Theme.font(.subheadline)))
+                .font(Theme.font(.subheadline))
                 .foregroundStyle(Theme.muted)
         }
         .foregroundStyle(Theme.ink)
@@ -145,7 +145,7 @@ struct TodayView: View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("You seem to be in \(place.name)").font(Theme.font(.subheadline, weight: .semibold))
-                Text("Times shown are for \(city.name).").font(Theme.font(Theme.font(.footnote))).foregroundStyle(Theme.muted)
+                Text("Times shown are for \(city.name).").font(Theme.font(.footnote)).foregroundStyle(Theme.muted)
             }
             Spacer(minLength: 8)
             Button("Update location") {
@@ -213,7 +213,7 @@ struct NowCard: View {
                     .font(Theme.font(.headline, weight: .medium))
                     .monospacedDigit()
             } else {
-                Text("No prayer times for this calculation today.").font(Theme.font(Theme.font(.headline, weight: .semibold)))
+                Text("No prayer times for this calculation today.").font(Theme.font(.headline, weight: .semibold))
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
