@@ -164,6 +164,7 @@ function drawPattern(c) {
 // 28 days by 5 prayers. 1 prayed, 2 made up, 0 missed, -1 still to come.
 const LOG = Array.from({ length: 28 }, (_, d) => Array.from({ length: 5 }, (_, p) => {
   if (d === 27) return p < 2 ? 1 : -1;
+  if ([3, 9, 10, 16, 21, 22, 23, 25].includes(d)) return 1;
   const x = Math.sin(d * 12.9898 + p * 78.233) * 43758.5453, r = x - Math.floor(x);
   return r < 0.72 + d * 0.006 ? 1 : r < 0.84 ? 2 : 0;
 }));
@@ -178,7 +179,11 @@ function drawWall(c) {
     if (state.tiles === 'Dots') ctx.arc(cx, cy, r, 0, 7);
     else if (state.tiles === 'Diamonds') { ctx.moveTo(cx, cy - r - 1); ctx.lineTo(cx + r + 1, cy); ctx.lineTo(cx, cy + r + 1); ctx.lineTo(cx - r - 1, cy); ctx.closePath(); }
     else ctx.roundRect(cx - r, cy - r, r * 2, r * 2, r * 0.45);
-    if (v > 0) { ctx.fillStyle = v === 1 ? c.primary : c.sun; ctx.fill(); }
+    if (v > 0) {
+      ctx.fillStyle = v === 1 ? c.primary : c.sun; ctx.fill();
+      // On a complete day every tile is glossy: light falls across its top-left corner.
+      if (day.every((x) => x > 0)) { const g = ctx.createLinearGradient(cx - r, cy - r, cx + r, cy + r); g.addColorStop(0, '#ffffff99'); g.addColorStop(0.45, '#ffffff26'); g.addColorStop(0.5, '#ffffff00'); ctx.fillStyle = g; ctx.fill(); }
+    }
     else if (v === 0) { ctx.strokeStyle = c.accent; ctx.lineWidth = 1.4; ctx.stroke(); }
     else { ctx.fillStyle = c.ink + '14'; ctx.fill(); }
   }));

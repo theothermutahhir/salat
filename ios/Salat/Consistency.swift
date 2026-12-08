@@ -63,15 +63,24 @@ struct ConsistencyCard: View {
             Canvas { context, _ in
                 for column in 0..<days {
                     let day = standing.today - Int32(days - 1 - column)
+                    let x = tile * CGFloat(column) + gap * CGFloat(column / 7)
+                    // On a complete day every tile is glossy: light falls across its top-left corner.
+                    let complete = log.count(on: day) == 5
                     for prayer in Prayer.allCases {
-                        let x = tile * CGFloat(column) + gap * CGFloat(column / 7)
                         let box = CGRect(x: x, y: tile * CGFloat(prayer.rawValue), width: tile, height: tile).insetBy(dx: 1.6, dy: 1.6)
                         let shape = Path(roundedRect: box, cornerRadius: box.width * 0.22)
                         let position = PrayerLog.position(prayer, on: day)
                         switch log.mark(prayer, on: day) {
                         case .prayed, .cleared: context.fill(shape, with: .color(Theme.primary))
                         case .madeUp: context.fill(shape, with: .color(Theme.sun))
-                        case .none:
+                        case .none: break
+                        }
+                        if complete {
+                            let sheen = Gradient(stops: [.init(color: .white.opacity(0.6), location: 0), .init(color: .white.opacity(0.15), location: 0.45),
+                                                         .init(color: .white.opacity(0), location: 0.5)])
+                            context.fill(shape, with: .linearGradient(sheen, startPoint: box.origin, endPoint: CGPoint(x: box.maxX, y: box.maxY)))
+                        }
+                        if log.mark(prayer, on: day) == .none {
                             // Missed once its window has closed; otherwise not due yet, or before first use.
                             if day >= since, position < latestStarted || (position == latestStarted && position <= lastEnded) {
                                 context.stroke(shape, with: .color(Theme.accent), lineWidth: 1.4)
