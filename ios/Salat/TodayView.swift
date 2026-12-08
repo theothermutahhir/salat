@@ -95,12 +95,13 @@ struct TodayView: View {
                 NowCard(moment: moment, now: now, zone: city.timeZone, paused: log.isPaused(moment.day),
                         isDone: { log.isDone($0.window.prayer, on: $0.day) },
                         toggle: { toggle($0.window, on: $0.day, now: now) })
-                DayTimeline(windows: moment.today, now: now, zone: city.timeZone,
-                            mark: { log.mark($0, on: moment.day) },
-                            set: { state.set($1, $0.prayer, on: moment.day) })
+                // Above Fajr, where it falls in the night.
                 if state.preferences.tahajjud, let night = Tahajjud(now: now, schedule: schedule, night: state.preferences.night) {
                     tahajjudRow(night, now: now, zone: city.timeZone)
                 }
+                DayTimeline(windows: moment.today, now: now, zone: city.timeZone,
+                            mark: { log.mark($0, on: moment.day) },
+                            set: { state.set($1, $0.prayer, on: moment.day) })
             }
             let side = VStack(alignment: .leading, spacing: 16) {
                 ConsistencyCard(log: log, standing: standing, since: state.since, latestStarted: moment.latestStarted,
