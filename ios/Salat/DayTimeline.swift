@@ -9,8 +9,9 @@ struct DayTimeline: View {
     let mark: (Prayer) -> Mark
     /// Records a prayer as prayed on time, made up later, or not prayed.
     let set: (PrayerWindow, Mark) -> Void
-    /// A row shown above the day, such as tahajjud before Fajr.
+    /// A row drawn before the first prayer, such as tahajjud before Fajr, and how long it lasts.
     var lead: AnyView? = nil
+    var leadSpan: TimeInterval = 0
 
     @State private var asking: PrayerWindow?
 
@@ -18,9 +19,6 @@ struct DayTimeline: View {
     private let minimum: CGFloat = 48
     private let gap: CGFloat = 4
     private let gutter: CGFloat = 46
-    private let leadHeight: CGFloat = 58
-    /// Room between the leading row and the day, where the hour lines carry on.
-    private let leadGap: CGFloat = 30
 
     private struct Block: Identifiable {
         let window: PrayerWindow
@@ -56,7 +54,9 @@ struct DayTimeline: View {
             }
             return result
         }
-        let origin = first.addingTimeInterval(-1800)
+        // With a leading row the day starts that much earlier, at most five hours.
+        let before = lead == nil ? 0 : min(max(leadSpan, 0), 5 * 3600)
+        let origin = first.addingTimeInterval(-1800 - before)
         // A long night is drawn at most five hours tall.
         let limit = last.addingTimeInterval(5 * 3600)
         var cursor: CGFloat = 0
@@ -81,7 +81,6 @@ struct DayTimeline: View {
 
     var body: some View {
         let layout = self.layout
-        let shift = lead == nil ? 0 : leadHeight + leadGap
         ZStack(alignment: .topLeading) {
             let present = layout.y(for: now)
             // An hour label that would sit under the present time is left out.
@@ -97,13 +96,18 @@ struct DayTimeline: View {
                     .accessibilityHidden(true)
             }
             // Hour lines behind the rows, as in a calendar's day view; they show in the gaps.
-            ForEach(hourLines(layout, above: lead == nil ? 0 : leadGap), id: \.self) { y in
+            ForEach(hourLines(layout), id: \.self) { y in
                 Rectangle()
                     .fill(Theme.muted.opacity(0.22))
                     .frame(height: 1)
                     .padding(.leading, gutter)
                     .offset(y: y)
                     .accessibilityHidden(true)
+            }
+            if let lead, leadSpan > 0, let first = layout.blocks.first {
+                // To scale like the prayers: it ends where the first prayer begins.
+                let top = perHour / 2
+                lead.frame(height: max(minimum, first.y - top - gap)).offset(y: top)
             }
             ForEach(layout.blocks) { block in
                 row(block)
@@ -130,8 +134,6 @@ struct DayTimeline: View {
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
         .frame(height: layout.height, alignment: .top)
-        .padding(.top, shift)
-        .overlay(alignment: .top) { lead?.frame(height: leadHeight) }
     }
 
     private struct HourMark: Identifiable {
@@ -144,7 +146,7 @@ struct DayTimeline: View {
         guard let first = layout.anchors.first?.date else { return [] }
         let midnight = Clock.calendar(in: zone).startOfDay(for: first)
         var marks: [HourMark] = []
-        for hour in stride(from: 0, through: 48, by: 3) {
+        for hour in stride(from: -12, through: 48, by: 3) {
             let date = midnight.addingTimeInterval(Double(hour) * 3600)
             guard let y = layout.y(for: date) else { continue }
             // Skip a label that would sit on top of the one before it.
@@ -154,15 +156,10 @@ struct DayTimeline: View {
         return marks
     }
 
-    /// Heights of the hour lines. With room above the day they carry on upwards at the same spacing.
-    private func hourLines(_ layout: Layout, above: CGFloat) -> [CGFloat] {
+    private func hourLines(_ layout: Layout) -> [CGFloat] {
         guard let first = layout.anchors.first?.date else { return [] }
         let midnight = Clock.calendar(in: zone).startOfDay(for: first)
-        var lines = (0...48).compactMap { layout.y(for: midnight.addingTimeInterval(Double($0) * 3600)) }
-        if above > 0, var y = lines.first {
-            while y - perHour > 4 - above { y -= perHour; lines.insert(y, at: 0) }
-        }
-        return lines
+        return (-12...48).compactMap { layout.y(for: midnight.addingTimeInterval(Double($0) * 3600)) }
     }
 
     private func hourLabel(_ date: Date) -> String {

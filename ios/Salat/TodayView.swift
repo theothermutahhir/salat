@@ -101,7 +101,8 @@ struct TodayView: View {
                 DayTimeline(windows: moment.today, now: now, zone: city.timeZone,
                             mark: { log.mark($0, on: moment.day) },
                             set: { state.set($1, $0.prayer, on: moment.day) },
-                            lead: night.map { AnyView(tahajjudRow($0, now: now, zone: city.timeZone)) })
+                            lead: night.map { AnyView(tahajjudRow($0, now: now, zone: city.timeZone)) },
+                            leadSpan: night.map { $0.end.timeIntervalSince($0.start) } ?? 0)
             }
             let side = VStack(alignment: .leading, spacing: 16) {
                 ConsistencyCard(log: log, standing: standing, since: state.since, latestStarted: moment.latestStarted,
@@ -220,9 +221,11 @@ struct TodayView: View {
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
             .padding(.leading, 46)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             .foregroundStyle(prayed ? Theme.doneInk : Theme.idleInk)
             .background(alignment: .trailing) {
+                // Filled with the paper so the hour lines pass behind it.
+                RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.paper).padding(.leading, 46)
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
                     .strokeBorder(prayed ? Theme.doneInk.opacity(0.5) : Theme.muted.opacity(0.4), style: StrokeStyle(lineWidth: 1.2, dash: [5, 4]))
                     .padding(.leading, 46)
