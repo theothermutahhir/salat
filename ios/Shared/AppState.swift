@@ -16,6 +16,8 @@ final class AppState: ObservableObject {
     /// The first day the app was used. Nothing before it counts as missed.
     @Published private(set) var since: Int32 = 0
     @Published private(set) var schedule: ScheduleCache?
+    /// The nights tahajjud was prayed, named by the day of the Fajr they ended at.
+    @Published private(set) var tahajjud: Set<Int32> = []
     @Published private(set) var name = ""
 
     /// A stable random id for this person in a circle. Not tied to their Apple account.
@@ -76,6 +78,11 @@ final class AppState: ObservableObject {
         store(buckets: Set(slots.map { Storage.bucket($0.day) }))
     }
 
+    func setTahajjud(_ prayed: Bool, on day: Int32) {
+        if prayed { tahajjud.insert(day) } else { tahajjud.remove(day) }
+        if let data = try? JSONEncoder().encode(tahajjud.sorted()) { write(Storage.tahajjudKey, data) }
+    }
+
     /// Pauses for a number of days counted from today, today included.
     func pause(days: Int, from today: Int32) {
         // Changing a running pause keeps the day it began.
@@ -128,6 +135,7 @@ final class AppState: ObservableObject {
         preferences = snapshot.preferences
         log = snapshot.log
         since = Int32(local.integer(forKey: Storage.sinceKey))
+        tahajjud = Set(local.data(forKey: Storage.tahajjudKey).flatMap { try? JSONDecoder().decode([Int32].self, from: $0) } ?? [])
         schedule = snapshot.schedule
         name = local.string(forKey: Storage.nameKey) ?? ""
         memberID = local.string(forKey: Storage.memberKey) ?? ""
@@ -154,6 +162,7 @@ enum Storage {
     static let memberKey = "member"
     static let sinceKey = "since"
     static let pausesKey = "pauses"
+    static let tahajjudKey = "tahajjud"
 
     struct Snapshot {
         var preferences = Preferences()
@@ -171,7 +180,7 @@ enum Storage {
     static func bucket(_ day: Int32) -> Int32 { day >> 5 }
     static func logKey(_ bucket: Int32) -> String { "log.\(bucket)" }
     static func synced(_ key: String) -> Bool {
-        key.hasPrefix("log.") || [preferencesKey, scheduleKey, nameKey, memberKey, sinceKey, pausesKey].contains(key)
+        key.hasPrefix("log.") || [preferencesKey, scheduleKey, nameKey, memberKey, sinceKey, pausesKey, tahajjudKey].contains(key)
     }
 
     static func encode(_ days: [Int32: UInt16]) -> Data {

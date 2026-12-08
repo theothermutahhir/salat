@@ -21,7 +21,7 @@ struct SalatApp: App {
                 .task { await refresh() }
                 .overlay {
                     if let city = state.preferences.city, let heading = location.heading, location.flat {
-                        QiblaEdge(turn: Qibla.bearing(from: city) - heading)
+                        QiblaIndicator(turn: Qibla.bearing(from: city) - heading)
                     }
                 }
                 .onAppear { location.watchHeading(true) }

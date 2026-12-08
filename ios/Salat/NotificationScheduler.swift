@@ -101,6 +101,21 @@ final class NotificationScheduler: ObservableObject {
                 requests.append((UNNotificationRequest(identifier: identifier, content: content, trigger: trigger), due))
             }
 
+            if preferences.tahajjud, preferences.tahajjudReminder {
+                let schedule = PrayerCore.cache(now: Date(), preferences: preferences, city: city)
+                for due in Tahajjud.starts(in: schedule, night: preferences.night) where due > Date() {
+                    if log.isPaused(Clock.civilDay(at: due, in: city.timeZone)) { continue }
+                    let content = UNMutableNotificationContent()
+                    content.title = "Tahajjud"
+                    content.body = "The last third of the night has begun · \(city.name)"
+                    content.sound = .default
+                    let components = utc.dateComponents([.timeZone, .year, .month, .day, .hour, .minute, .second], from: due)
+                    let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
+                    requests.append((UNNotificationRequest(identifier: "prayer-t-\(Int(due.timeIntervalSince1970))", content: content, trigger: trigger), due))
+                }
+                requests.sort { $0.1 < $1.1 }
+            }
+
             let desired = Set(requests.map { $0.0.identifier })
             center.removePendingNotificationRequests(withIdentifiers: prayerIDs.filter { !desired.contains($0) })
             for (request, due) in requests where due > Date() {

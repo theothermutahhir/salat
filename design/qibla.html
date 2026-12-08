@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Salat with ADHD: qibla indicator</title>
+<style>
+  @font-face { font-family: Jost; src: url(fonts/Jost.ttf); font-weight: 100 900; }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: #e4e2de; color: #1d2422; font: 15px/1.45 system-ui, sans-serif; padding: 24px; max-width: 1180px; margin: auto; }
+  h1 { font: 600 22px/1.2 system-ui; }
+  .lead { color: #5b625f; font-size: 14px; margin: 6px 0 16px; max-width: 70ch; }
+  .ctl { position: sticky; top: 0; z-index: 5; background: #e4e2de; padding: 10px 0 14px; }
+  .ctl input { width: 100%; }
+  .ctl .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; align-items: center; }
+  .ctl button { font: inherit; font-size: 13.5px; padding: 6px 11px; border-radius: 10px; border: 1px solid #bdbab3; background: #fff; cursor: pointer; }
+  .ctl output { font-weight: 600; min-width: 13ch; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); gap: 28px 24px; }
+  figure h2 { font: 600 16px/1.3 system-ui; margin-bottom: 2px; }
+  figure p { font-size: 13.5px; color: #5b625f; margin-bottom: 10px; min-height: 3.9em; }
+  /* Top of an iPhone with a Dynamic Island, 393pt wide. */
+  .phone { position: relative; width: 393px; height: 250px; border-radius: 55px 55px 0 0; overflow: hidden; background: #f4f6f1; box-shadow: 0 0 0 9px #15191a; font-family: Jost, system-ui; color: #10302c; margin: 9px; }
+  .island { position: absolute; left: 50%; top: 11px; width: 126px; height: 37px; margin-left: -63px; border-radius: 19px; background: #000; z-index: 3; }
+  .time { position: absolute; left: 52px; top: 17px; font: 600 17px system-ui; }
+  .stat { position: absolute; right: 34px; top: 19px; width: 70px; height: 13px; border-radius: 4px; background: #10302c; opacity: .8; }
+  .app { position: absolute; left: 20px; right: 20px; top: 118px; display: flex; justify-content: space-between; align-items: baseline; }
+  .app b { font-size: 34px; font-weight: 600; letter-spacing: -.02em; }
+  .card { position: absolute; left: 20px; right: 20px; top: 186px; height: 90px; border-radius: 26px 26px 0 0; background: #14806c; }
+  .q { position: absolute; z-index: 2; }
+  .gold { color: #f2b632; } .ink { color: #10302c; }
+  svg { display: block; overflow: visible; }
+</style>
+<body>
+<h1>Qibla indicator: top of the screen</h1>
+<p class="lead">Four ways to show where the qibla is, drawn on the top of an iPhone with a Dynamic Island. Drag the slider to turn the phone: 0° means you are facing the qibla, negative means it is to your left. All four react together.</p>
+<div class="ctl">
+  <input id="turn" type="range" min="-180" max="180" value="-70">
+  <div class="row"><output id="out"></output>
+    <button data-v="0">Facing</button><button data-v="-18">A little left</button><button data-v="35">Right, in view</button><button data-v="-70">Far left</button><button data-v="110">Far right</button><button data-v="175">Behind</button></div>
+</div>
+<div class="grid">
+  <figure><h2>A · Slider with corner arrows</h2><p>The bar slides along the top edge while the qibla is ahead. Once it would leave the screen, it parks in that corner and becomes an arrow with the degrees to turn.</p><div class="phone" id="A"></div></figure>
+  <figure><h2>B · Around the island</h2><p>A gold tick travels round the island itself, like a tiny compass. Arrows either side of the island light up to say which way to turn; both fill when you are facing it.</p><div class="phone" id="B"></div></figure>
+  <figure><h2>C · Compass tape</h2><p>A strip under the status bar with a Kaaba marker sliding along a scale. When the marker runs off the end, the end shows an arrow and how far.</p><div class="phone" id="C"></div></figure>
+  <figure><h2>D · Arrows only</h2><p>No moving bar. An arrow at the top left or top right, growing longer the further you need to turn, and a single mark above the island when you are facing it.</p><div class="phone" id="D"></div></figure>
+</div>
+<script>
+const W = 393, GOLD = '#f2b632', INK = '#10302c';
+const chrome = '<div class="island"></div><div class="time">9:41</div><div class="stat"></div><div class="app"><b>Today</b><span>Amsterdam</span></div><div class="card"></div>';
+const arrow = (dir, x, y, size, color, op = 1) => { const s = size, d = dir < 0 ? -1 : 1; return `<path d="M${x - d * s * 0.45} ${y - s} L${x + d * s * 0.55} ${y} L${x - d * s * 0.45} ${y + s}" fill="none" stroke="${color}" stroke-width="${Math.max(2.5, s * 0.42)}" stroke-linecap="round" stroke-linejoin="round" opacity="${op}"/>`; };
+const svg = (inner) => `<svg class="q" width="${W}" height="250" style="left:0;top:0">${inner}</svg>`;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+function A(t) {   // slider on the top edge, parks into a corner arrow
+  const ahead = 50, facing = Math.abs(t) < 6;
+  if (Math.abs(t) <= ahead) {
+    const x = W / 2 + (W / 2 - 56 - 32) * t / ahead, h = facing ? 7 : 5;
+    return svg(`<rect x="${x - 32}" y="${4 - (h - 5) / 2}" width="64" height="${h}" rx="${h / 2}" fill="${GOLD}" ${facing ? 'filter="drop-shadow(0 0 6px #f2b632)"' : ''}/>`);
+  }
+  const d = Math.sign(t), x = d < 0 ? 26 : W - 26, behind = Math.abs(t) > 150;
+  return svg(`<g filter="drop-shadow(0 0 5px #f2b63299)">${arrow(d, x, 74, 11, GOLD)}${behind ? arrow(d, x - d * 13, 74, 11, GOLD, .6) : ''}</g>
+    <text x="${d < 0 ? 46 : W - 46}" y="80" font-family="Jost" font-weight="600" font-size="16" fill="${INK}" text-anchor="${d < 0 ? 'start' : 'end'}">${Math.round(Math.abs(t))}°</text>`);
+}
+function B(t) {   // tick travelling round the island pill
+  const cx = W / 2, cy = 29.5, w = 126 + 12, h = 37 + 12, r = h / 2, facing = Math.abs(t) < 6;
+  // perimeter of the pill, clockwise from top centre
+  const straight = w - h, per = 2 * straight + 2 * Math.PI * r, s = ((t / 360) * per + per) % per;
+  const pt = (u) => { u = (u + per) % per; if (u < straight / 2) return [cx + u, cy - r]; u -= straight / 2;
+    if (u < Math.PI * r) { const a = -Math.PI / 2 + u / r; return [cx + straight / 2 + r * Math.cos(a), cy + r * Math.sin(a)]; } u -= Math.PI * r;
+    if (u < straight) return [cx + straight / 2 - u, cy + r]; u -= straight;
+    if (u < Math.PI * r) { const a = Math.PI / 2 + u / r; return [cx - straight / 2 + r * Math.cos(a), cy + r * Math.sin(a)]; } u -= Math.PI * r; return [cx - straight / 2 + u, cy - r]; };
+  let d = ''; for (let k = -16; k <= 16; k += 2) { const [x, y] = pt(s + k); d += (d ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1); }
+  const l = facing || t < 0, rgt = facing || t > 0, far = clamp(Math.abs(t) / 90, .35, 1);
+  return svg(`<rect x="${cx - w / 2}" y="${cy - r}" width="${w}" height="${h}" rx="${r}" fill="none" stroke="${INK}" stroke-opacity=".12" stroke-width="3"/>
+    <path d="${d}" fill="none" stroke="${GOLD}" stroke-width="${facing ? 6 : 4.5}" stroke-linecap="round" ${facing ? 'filter="drop-shadow(0 0 6px #f2b632)"' : ''}/>
+    ${arrow(-1, cx - w / 2 - 20, cy, 8, l ? GOLD : INK, l ? (facing ? 1 : far) : .15)}${arrow(1, cx + w / 2 + 20, cy, 8, rgt ? GOLD : INK, rgt ? (facing ? 1 : far) : .15)}`);
+}
+function C(t) {   // compass tape under the status bar
+  const y = 70, x0 = 34, x1 = W - 34, range = 60, facing = Math.abs(t) < 6, inView = Math.abs(t) <= range;
+  let ticks = ''; for (let a = -60; a <= 60; a += 15) { const x = W / 2 + (x1 - x0) / 2 * a / range; ticks += `<line x1="${x}" y1="${y - (a % 30 ? 4 : 7)}" x2="${x}" y2="${y + (a % 30 ? 4 : 7)}" stroke="${INK}" stroke-opacity="${a ? .28 : .7}" stroke-width="${a ? 1.5 : 2.5}" stroke-linecap="round"/>`; }
+  const x = W / 2 + (x1 - x0) / 2 * clamp(t, -range, range) / range, d = Math.sign(t);
+  const kaaba = `<g transform="translate(${x} ${y})" ${facing ? 'filter="drop-shadow(0 0 6px #f2b632)"' : ''}><rect x="-10" y="-10" width="20" height="20" rx="4" fill="${INK}"/><rect x="-10" y="-5" width="20" height="4" fill="${GOLD}"/></g>`;
+  const off = `<g>${arrow(d, d < 0 ? x0 - 12 : x1 + 12, y, 9, GOLD)}</g><text x="${d < 0 ? x0 + 6 : x1 - 6}" y="${y + 5.5}" font-family="Jost" font-weight="600" font-size="15" fill="${INK}" text-anchor="${d < 0 ? 'start' : 'end'}">${Math.round(Math.abs(t))}°</text>`;
+  return svg(`<rect x="${x0 - 26}" y="${y - 17}" width="${x1 - x0 + 52}" height="34" rx="17" fill="#fff"/>${inView ? ticks + kaaba : ticks.replace(/stroke-opacity="[^"]*"/g, 'stroke-opacity=".12"') + off}`);
+}
+function D(t) {   // arrows only
+  const facing = Math.abs(t) < 6;
+  if (facing) return svg(`<rect x="${W / 2 - 34}" y="2.5" width="68" height="7" rx="3.5" fill="${GOLD}" filter="drop-shadow(0 0 6px #f2b632)"/>`);
+  const d = Math.sign(t), n = Math.abs(t) < 30 ? 1 : Math.abs(t) < 100 ? 2 : 3, x = d < 0 ? 28 : W - 28;
+  let a = ''; for (let i = 0; i < 3; i++) a += arrow(d, x - d * i * 13, 76, 11, i < n ? GOLD : INK, i < n ? 1 : .12);
+  return svg(`<g filter="drop-shadow(0 0 4px #f2b63288)">${a}</g>`);
+}
+const input = document.getElementById('turn');
+function draw() {
+  const t = Number(input.value);
+  document.getElementById('out').textContent = Math.abs(t) < 6 ? 'Facing the qibla' : `${Math.abs(t)}° to your ${t < 0 ? 'left' : 'right'}`;
+  for (const [id, f] of Object.entries({ A, B, C, D })) document.getElementById(id).innerHTML = chrome + f(t);
+}
+input.oninput = draw;
+document.querySelectorAll('button[data-v]').forEach((b) => (b.onclick = () => { input.value = b.dataset.v; draw(); }));
+document.fonts.ready.then(draw); draw();
+</script>
+</body>
+</html>

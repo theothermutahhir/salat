@@ -75,8 +75,82 @@ struct Preferences: Codable, Equatable {
     var starts = false
     var ends = false
     var endLead = 0
+    /// Show the tahajjud window, and optionally remind when it opens.
+    var tahajjud = false
+    var tahajjudReminder = false
+    var night = NightSpan.toFajr
 
-    var wantsReminders: Bool { city != nil && (starts || ends) }
+    var wantsReminders: Bool { city != nil && (starts || ends || (tahajjud && tahajjudReminder)) }
+
+    init(city: City? = nil) { self.city = city }
+
+    /// Settings saved by an earlier version lack the newer fields; those keep their defaults.
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        city = try values.decodeIfPresent(City.self, forKey: .city)
+        method = try values.decodeIfPresent(CalculationMethod.self, forKey: .method) ?? method
+        asr = try values.decodeIfPresent(AsrConvention.self, forKey: .asr) ?? asr
+        highLatitude = try values.decodeIfPresent(HighLatitudeRule.self, forKey: .highLatitude) ?? highLatitude
+        ishaEnd = try values.decodeIfPresent(IshaEnd.self, forKey: .ishaEnd) ?? ishaEnd
+        starts = try values.decodeIfPresent(Bool.self, forKey: .starts) ?? starts
+        ends = try values.decodeIfPresent(Bool.self, forKey: .ends) ?? ends
+        endLead = try values.decodeIfPresent(Int.self, forKey: .endLead) ?? endLead
+        tahajjud = try values.decodeIfPresent(Bool.self, forKey: .tahajjud) ?? tahajjud
+        tahajjudReminder = try values.decodeIfPresent(Bool.self, forKey: .tahajjudReminder) ?? tahajjudReminder
+        night = try values.decodeIfPresent(NightSpan.self, forKey: .night) ?? night
+    }
+}
+
+/// How the night is measured when it is divided into thirds.
+enum NightSpan: Int32, PrayerChoice {
+    /// From sunset to Fajr: the common convention.
+    case toFajr
+    case toSunrise
+
+    var label: String {
+        switch self {
+        case .toFajr: "Sunset to Fajr"
+        case .toSunrise: "Sunset to sunrise"
+        }
+    }
+}
+
+/// The last third of the night: the preferred time for tahajjud. It can be
+/// prayed any time after Isha; this is a recommendation, not a deadline.
+struct Tahajjud: Equatable {
+    /// The day of the Fajr this night ends at.
+    let day: Int32
+    let start: Date
+    /// Fajr, when the time for it is over.
+    let end: Date
+
+    /// The night that is under way, or the one coming.
+    init?(now: Date, schedule: ScheduleCache, night: NightSpan) {
+        let today = Clock.civilDay(at: now, in: schedule.timeZone)
+        for day in [today, today + 1] {
+            guard let evening = schedule.windows(on: day - 1), let morning = schedule.windows(on: day),
+                  let sunset = evening[Int(Prayer.maghrib.rawValue)].start,
+                  let fajr = morning[Int(Prayer.fajr.rawValue)].start, fajr > now else { continue }
+            let close = night == .toSunrise ? (morning[Int(Prayer.fajr.rawValue)].end ?? fajr) : fajr
+            self.day = day
+            start = min(sunset.addingTimeInterval(close.timeIntervalSince(sunset) * 2 / 3), fajr)
+            end = fajr
+            return
+        }
+        return nil
+    }
+
+    /// Every night the schedule covers, for reminders.
+    static func starts(in schedule: ScheduleCache, night: NightSpan) -> [Date] {
+        (0..<Int32(schedule.days.count)).compactMap { offset in
+            let day = schedule.firstDay + offset
+            guard let evening = schedule.windows(on: day - 1), let morning = schedule.windows(on: day),
+                  let sunset = evening[Int(Prayer.maghrib.rawValue)].start,
+                  let fajr = morning[Int(Prayer.fajr.rawValue)].start else { return nil }
+            let close = night == .toSunrise ? (morning[Int(Prayer.fajr.rawValue)].end ?? fajr) : fajr
+            return min(sunset.addingTimeInterval(close.timeIntervalSince(sunset) * 2 / 3), fajr)
+        }
+    }
 }
 
 enum Prayer: Int32, CaseIterable, Identifiable, Codable {

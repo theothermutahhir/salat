@@ -8,6 +8,7 @@ struct SettingsView: View {
     @State private var draft: Preferences
     @State private var name: String
     @State private var selectsCity = false
+    @AppStorage(QiblaStyle.key) private var qibla = QiblaStyle.preferred.rawValue
     let status: NotificationScheduler.Status
     let here: City?
     let save: (Preferences, String) -> Void
@@ -59,6 +60,24 @@ struct SettingsView: View {
                     Text("Reminders")
                 } footer: {
                     if draft.wantsReminders { Text(reminderStatus) }
+                }
+                Section {
+                    Toggle("Show tahajjud", isOn: $draft.tahajjud)
+                    if draft.tahajjud {
+                        Toggle("Remind me when it begins", isOn: $draft.tahajjudReminder)
+                        choice("Night measured", selection: $draft.night, values: NightSpan.allCases)
+                    }
+                } header: {
+                    Text("Tahajjud")
+                } footer: {
+                    Text("Shows the last third of the night. Tahajjud can be prayed any time after Isha; it never counts as missed.")
+                }
+                Section("Qibla") {
+                    Picker("Indicator", selection: $qibla) {
+                        if QiblaStyle.islandAvailable { Text("Around the island").tag(QiblaStyle.island.rawValue) }
+                        Text("Top edge").tag(QiblaStyle.edge.rawValue)
+                        Text("Off").tag(QiblaStyle.off.rawValue)
+                    }
                 }
                 Section {
                     TextField("Your name", text: $name).textContentType(.givenName)

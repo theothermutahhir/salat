@@ -98,6 +98,9 @@ struct TodayView: View {
                 DayTimeline(windows: moment.today, now: now, zone: city.timeZone,
                             mark: { log.mark($0, on: moment.day) },
                             set: { state.set($1, $0.prayer, on: moment.day) })
+                if state.preferences.tahajjud, let night = Tahajjud(now: now, schedule: schedule, night: state.preferences.night) {
+                    tahajjudRow(night, now: now, zone: city.timeZone)
+                }
             }
             let side = VStack(alignment: .leading, spacing: 16) {
                 ConsistencyCard(log: log, standing: standing, since: state.since, latestStarted: moment.latestStarted,
@@ -187,6 +190,46 @@ struct TodayView: View {
         .padding(14)
         .foregroundStyle(Theme.ink)
         .background(Theme.idle, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    /// An extra, kept apart from the five prayers: it can be ticked but never missed.
+    private func tahajjudRow(_ night: Tahajjud, now: Date, zone: TimeZone) -> some View {
+        let prayed = state.tahajjud.contains(night.day)
+        let open = night.start <= now
+        let month = state.tahajjud.filter { night.day - $0 < 30 }.count
+        return Button {
+            state.setTahajjud(!prayed, on: night.day)
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "moon.stars").font(Theme.font(.subheadline)).frame(width: 22).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(open ? "Tahajjud · now" : "Tahajjud tonight").font(Theme.font(.body, weight: .semibold))
+                    Text("\(Clock.time(night.start, in: zone)) – \(Clock.time(night.end, in: zone))\(month > 0 ? " · \(month) in the last 30 nights" : "")")
+                        .font(Theme.font(.subheadline, weight: .medium))
+                        .monospacedDigit()
+                }
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                Spacer(minLength: 8)
+                Image(systemName: prayed ? "checkmark.circle.fill" : "circle")
+                    .font(Theme.font(.title2))
+                    .opacity(open || prayed ? 1 : 0.35)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .padding(.leading, 46)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .foregroundStyle(prayed ? Theme.doneInk : Theme.idleInk)
+            .background(alignment: .trailing) {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(prayed ? Theme.doneInk.opacity(0.5) : Theme.muted.opacity(0.4), style: StrokeStyle(lineWidth: 1.2, dash: [5, 4]))
+                    .padding(.leading, 46)
+            }
+        }
+        .buttonStyle(.plain)
+        .allowsHitTesting(open || prayed)
+        .accessibilityLabel("Tahajjud, \(Clock.time(night.start, in: zone)) to \(Clock.time(night.end, in: zone))")
+        .accessibilityValue(prayed ? "Prayed" : "")
     }
 
     private func locationNotice(_ place: City, city: City) -> some View {

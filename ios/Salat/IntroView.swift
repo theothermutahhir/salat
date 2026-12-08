@@ -36,8 +36,8 @@ struct IntroView: View {
                     circleSample
                 }
                 .tag(3)
-                step(prayer: .fajr, title: "Qibla on the edge",
-                     text: "While the app is open, a gold marker runs around the edge of the screen and points to the qibla. Hold the phone flat and turn until the marker sits at the top.") {
+                step(prayer: .fajr, title: "Qibla at the top",
+                     text: "While the app is open and the phone is held flat, a gold marker at the top of the screen points to the qibla. Turn the way the arrows show until the marker is centred.") {
                     Image(systemName: "location.north.line.fill").font(.system(size: 84)).foregroundStyle(Theme.sun)
                 }
                 .tag(4)
