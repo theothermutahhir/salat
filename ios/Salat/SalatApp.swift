@@ -72,7 +72,8 @@ struct SalatApp: App {
         // A few weeks of history, with gaps, so the consistency wall and qaza have something to show.
         for back in 1...24 {
             for prayer in Prayer.allCases {
-                let roll = (back * 7 + Int(prayer.rawValue) * 13) % 10
+                // Two days in three are complete; the third has a gap or a prayer made up.
+                let roll = back % 3 == 0 ? (back * 7 + Int(prayer.rawValue) * 13) % 10 : 0
                 if roll < 7 { state.set(.prayed, prayer, on: day - Int32(back)) } else if roll == 7 { state.set(.madeUp, prayer, on: day - Int32(back)) }
             }
         }

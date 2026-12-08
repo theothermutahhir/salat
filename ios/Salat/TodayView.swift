@@ -15,6 +15,8 @@ struct TodayView: View {
     @State private var showsLocationNotice = false
     @State private var showsPause = false
     @AppStorage("introSeen") private var introSeen = false
+    /// Set when launched for screenshots; names the screen to show.
+    private static let demo = ProcessInfo.processInfo.environment["SALAT_DEMO"]
 
     var body: some View {
         NavigationStack {
@@ -62,7 +64,7 @@ struct TodayView: View {
             }
             .tint(Theme.primary)
         }
-        .fullScreenCover(isPresented: Binding(get: { !introSeen && ProcessInfo.processInfo.environment["SALAT_DEMO"] == nil },
+        .fullScreenCover(isPresented: Binding(get: { Self.demo == nil ? !introSeen : Self.demo == "intro" },
                                               set: { if !$0 { introSeen = true } })) {
             IntroView(hasCity: state.preferences.city != nil) { city in
                 if let city {
@@ -128,6 +130,7 @@ struct TodayView: View {
                            resume: { state.resume(on: moment.day) })
                     .tint(Theme.primary)
             }
+            .onAppear { if Self.demo == "missed" { showsQaza = true } }
             .sheet(isPresented: $showsQaza) {
                 QazaSheet(lastEnded: moment.lastEnded, zone: city.timeZone).tint(Theme.primary)
             }
