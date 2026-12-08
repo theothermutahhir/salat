@@ -33,25 +33,35 @@ jobs:
             "$RUNNER_TEMP/salat-build/Build/Products/Debug-iphonesimulator/Salat.app" \
             "$RUNNER_TEMP/salat-preview/Salat.app.zip"
 
-      - name: Launch Salat and capture the screen
+      - name: Launch Salat and capture the screens
         run: |
-          device="$(xcrun simctl list devices available --json | python3 -c '
+          app="$RUNNER_TEMP/salat-build/Build/Products/Debug-iphonesimulator/Salat.app"
+          shoot() { # device name prefix, output name, appearance
+            device="$(xcrun simctl list devices available --json | python3 -c '
           import json, sys
+          prefix = sys.argv[1]
           runtimes = json.load(sys.stdin)["devices"]
-          for runtime in sorted(runtimes, key=lambda value: tuple(map(int, value.split("iOS-")[-1].split("-"))) if "iOS-" in value else (), reverse=True):
+          names = sorted((r for r in runtimes if "iOS-" in r), key=lambda r: tuple(map(int, r.split("iOS-")[-1].split("-"))), reverse=True)
+          for runtime in names:
               for device in runtimes[runtime]:
-                  if device["name"] == "iPhone 16":
+                  if device["name"].startswith(prefix):
                       print(device["udid"])
-                  sys.exit(0)
-          sys.exit("No available iPhone 16 simulator")
-          ')"
-          xcrun simctl boot "$device"
-          xcrun simctl bootstatus "$device" -b
-          xcrun simctl status_bar "$device" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --batteryState unplugged --batteryLevel 100
-          xcrun simctl install "$device" "$RUNNER_TEMP/salat-build/Build/Products/Debug-iphonesimulator/Salat.app"
-          xcrun simctl launch "$device" dev.salat.app
-          sleep 3
-          xcrun simctl io "$device" screenshot "$RUNNER_TEMP/salat-preview/Salat.png"
+                      sys.exit(0)
+          sys.exit("No simulator named " + prefix)
+          ' "$1")"
+            xcrun simctl boot "$device" || true
+            xcrun simctl bootstatus "$device" -b
+            xcrun simctl ui "$device" appearance "$3"
+            xcrun simctl status_bar "$device" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --batteryState charged --batteryLevel 100
+            xcrun simctl install "$device" "$app"
+            SIMCTL_CHILD_SALAT_DEMO=1 xcrun simctl launch "$device" dev.salat.app
+            sleep 6
+            xcrun simctl io "$device" screenshot "$RUNNER_TEMP/salat-preview/$2.png"
+            xcrun simctl shutdown "$device"
+          }
+          shoot "iPhone 16" iphone light
+          shoot "iPhone 16 Pro" iphone-dark dark
+          shoot "iPad" ipad light
 
       - name: Upload preview
         if: ${{ !cancelled() }}

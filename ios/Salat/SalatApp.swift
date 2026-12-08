@@ -43,10 +43,25 @@ struct SalatApp: App {
     }
 
     private func refresh() async {
+        #if DEBUG
+        seedDemo()
+        #endif
         reschedule()
         await circles.refresh()
         await publish()
     }
+
+    #if DEBUG
+    /// Launched with SALAT_DEMO set, a fresh install shows a filled-in day. Used for CI screenshots.
+    private func seedDemo() {
+        guard ProcessInfo.processInfo.environment["SALAT_DEMO"] != nil, state.preferences.city == nil else { return }
+        let city = City(name: "Amsterdam", region: "Netherlands", latitude: 52.3676, longitude: 4.9041, zone: "Europe/Amsterdam")
+        state.save(Preferences(city: city))
+        let day = Clock.civilDay(at: .now, in: city.timeZone)
+        state.toggle(.fajr, on: day)
+        state.toggle(.dhuhr, on: day)
+    }
+    #endif
 
     private func publish() async {
         guard let city = state.preferences.city else { return }
