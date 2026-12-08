@@ -3,14 +3,16 @@ import SwiftUI
 struct TodayView: View {
     @EnvironmentObject private var state: AppState
     @EnvironmentObject private var circles: CircleStore
+    @EnvironmentObject private var location: LocationWatcher
     @Environment(\.horizontalSizeClass) private var sizeClass
     let status: NotificationScheduler.Status
     let save: (Preferences) -> Void
-    let toggle: (Prayer, Int32) -> Void
 
     @State private var showsSettings = false
     @State private var showsCityPicker = false
     @State private var showsCircle = false
+    @State private var showsQaza = false
+    @State private var showsLocationNotice = false
 
     var body: some View {
         NavigationStack {
@@ -39,24 +41,24 @@ struct TodayView: View {
             }
             .toolbarBackground(Theme.paper, for: .navigationBar)
         }
-        .tint(Theme.now)
+        .tint(Theme.primary)
         .sheet(isPresented: $showsSettings) {
-            SettingsView(preferences: state.preferences, name: state.name, status: status) { preferences, name in
+            SettingsView(preferences: state.preferences, name: state.name, status: status, here: location.here) { preferences, name in
                 state.save(name: name)
                 save(preferences)
             }
-            .tint(Theme.now)
+            .tint(Theme.primary)
         }
         .sheet(isPresented: $showsCityPicker) {
-            CityPicker { city in
+            CityPicker(here: location.here) { city in
                 var updated = state.preferences
                 updated.city = city
                 save(updated)
             }
-            .tint(Theme.now)
+            .tint(Theme.primary)
         }
         .sheet(isPresented: $showsCircle) {
-            CircleSheet().tint(Theme.now)
+            CircleSheet().tint(Theme.primary)
         }
     }
 
@@ -64,23 +66,25 @@ struct TodayView: View {
     private func content(city: City, now: Date) -> some View {
         let schedule = PrayerCore.cache(now: now, preferences: state.preferences, city: city)
         if let moment = Moment(now: now, schedule: schedule) {
-            let done = state.completions
-            let main = VStack(alignment: .leading, spacing: 18) {
+            let log = state.log
+            let standing = Standing(log: log, since: state.since, moment: moment)
+            let main = VStack(alignment: .leading, spacing: 16) {
                 header(city: city, now: now, moment: moment)
+                if showsLocationNotice, let place = location.elsewhere { locationNotice(place, city: city) }
                 NowCard(moment: moment, now: now, zone: city.timeZone,
-                        isDone: { done.isDone($0.window.prayer, on: $0.day) },
-                        toggle: { toggle($0.window.prayer, $0.day) })
+                        isDone: { log.isDone($0.window.prayer, on: $0.day) },
+                        toggle: { toggle($0.window, on: $0.day, now: now) })
                 DayTimeline(windows: moment.today, now: now, zone: city.timeZone,
-                            isDone: { done.isDone($0, on: moment.day) },
-                            toggle: { toggle($0, moment.day) })
+                            mark: { log.mark($0, on: moment.day) },
+                            toggle: { toggle($0, on: moment.day, now: now) })
             }
-            let side = VStack(alignment: .leading, spacing: 18) {
-                FamilyCard(today: moment.day, mine: done.masks[moment.day] ?? 0,
-                           streak: done.streak(today: moment.day)) { showsCircle = true }
+            let side = VStack(alignment: .leading, spacing: 16) {
+                ConsistencyCard(log: log, standing: standing, since: state.since, latestStarted: moment.latestStarted)
+                if !standing.missed.isEmpty { QazaCard(missed: standing.missed) { showsQaza = true } }
+                FamilyCard(today: moment.day, mine: log.mask(on: moment.day), run: standing.run) { showsCircle = true }
                 if let ayah = Ayah.of(day: moment.day) { AyahCard(ayah: ayah) }
-                TowerCard(total: done.total)
                 Text(state.preferences.method.label + " · " + state.preferences.asr.label + " Asr")
-                    .font(.footnote)
+                    .font(Theme.font(Theme.font(.footnote)))
                     .foregroundStyle(Theme.muted)
             }
             Group {
@@ -91,7 +95,7 @@ struct TodayView: View {
                     }
                     .padding(28)
                 } else {
-                    VStack(alignment: .leading, spacing: 18) {
+                    VStack(alignment: .leading, spacing: 16) {
                         main
                         side
                     }
@@ -99,44 +103,63 @@ struct TodayView: View {
                 }
             }
             .frame(maxWidth: .infinity)
+            .sheet(isPresented: $showsQaza) {
+                QazaSheet(lastEnded: moment.lastEnded, zone: city.timeZone).tint(Theme.primary)
+            }
+        }
+    }
+
+    /// Inside its window a prayer is marked prayed; after it has closed, made up.
+    private func toggle(_ window: PrayerWindow, on day: Int32, now: Date) {
+        if state.log.isDone(window.prayer, on: day) {
+            state.set(.none, window.prayer, on: day)
+        } else {
+            let late = window.end.map { $0 <= now } ?? false
+            state.set(late ? .madeUp : .prayed, window.prayer, on: day)
         }
     }
 
     private func header(city: City, now: Date, moment: Moment) -> some View {
-        let count = state.completions.count(on: moment.day)
-        let streak = state.completions.streak(today: moment.day)
-        return VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline) {
-                Text("Today").font(Theme.serif(.largeTitle))
+                Text("Today").font(Theme.font(.largeTitle, weight: .semibold))
                 Spacer()
-                Button {
-                    showsCityPicker = true
-                } label: {
-                    HStack(spacing: 4) {
-                        Text(city.name)
-                        Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
+                Text(city.name).font(Theme.font(.subheadline, weight: .medium))
+                if location.elsewhere != nil {
+                    Button {
+                        withAnimation { showsLocationNotice.toggle() }
+                    } label: {
+                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.accent)
                     }
-                    .font(.subheadline)
-                }
-                .accessibilityHint("Change city")
-            }
-            HStack(spacing: 6) {
-                Text(displayDate(now, in: city))
-                Text("·")
-                Text("\(count) of 5 done")
-                if streak > 0 {
-                    Text("·")
-                    Label("\(streak) day streak", systemImage: "flame.fill")
-                        .labelStyle(.titleAndIcon)
-                        .foregroundStyle(Theme.warm)
+                    .accessibilityLabel("You may be in another city")
                 }
             }
-            .font(.subheadline)
-            .foregroundStyle(Theme.muted)
-            .lineLimit(1)
-            .minimumScaleFactor(0.8)
+            Text("\(displayDate(now, in: city)) · \(state.log.count(on: moment.day)) of 5 prayed")
+                .font(Theme.font(Theme.font(.subheadline)))
+                .foregroundStyle(Theme.muted)
         }
         .foregroundStyle(Theme.ink)
+    }
+
+    private func locationNotice(_ place: City, city: City) -> some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("You seem to be in \(place.name)").font(Theme.font(.subheadline, weight: .semibold))
+                Text("Times shown are for \(city.name).").font(Theme.font(Theme.font(.footnote))).foregroundStyle(Theme.muted)
+            }
+            Spacer(minLength: 8)
+            Button("Update location") {
+                showsLocationNotice = false
+                showsSettings = true
+            }
+            .font(Theme.font(.footnote, weight: .semibold))
+            .buttonStyle(.borderedProminent)
+            .buttonBorderShape(.capsule)
+            .tint(Theme.accent)
+        }
+        .padding(14)
+        .foregroundStyle(Theme.ink)
+        .background(Theme.accent.opacity(0.14), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     private func displayDate(_ date: Date, in city: City) -> String {
@@ -155,16 +178,14 @@ struct NowCard: View {
     let toggle: (Slot) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        let subject = moment.current ?? moment.next
+        VStack(alignment: .leading, spacing: 8) {
             if let slot = moment.current, let start = slot.window.start, let end = slot.window.end {
                 let done = isDone(slot)
-                Text(slot.day < moment.day ? "Now · from last night" : "Now")
-                    .font(.footnote.weight(.semibold))
-                    .textCase(.uppercase)
-                    .opacity(0.8)
-                Text(slot.window.prayer.name).font(Theme.serif(.largeTitle))
+                eyebrow(slot.day < moment.day ? "Now · from last night" : "Now")
+                Text(slot.window.prayer.name).font(Theme.font(.largeTitle, weight: .semibold))
                 Text("\(Clock.remaining(from: now, to: end)) left · until \(Clock.time(end, in: zone))")
-                    .font(.headline)
+                    .font(Theme.font(.headline, weight: .medium))
                     .monospacedDigit()
                 ProgressView(value: min(1, max(0, now.timeIntervalSince(start) / end.timeIntervalSince(start))))
                     .tint(Theme.sun)
@@ -172,35 +193,44 @@ struct NowCard: View {
                 Button {
                     toggle(slot)
                 } label: {
-                    Label(done ? "\(slot.window.prayer.name) done" : "I prayed \(slot.window.prayer.name)",
+                    Label(done ? "\(slot.window.prayer.name) prayed" : "I prayed \(slot.window.prayer.name)",
                           systemImage: done ? "checkmark.circle.fill" : "circle")
-                        .font(.headline)
+                        .font(Theme.font(.headline, weight: .semibold))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 14)
-                        .foregroundStyle(done ? Color.white : Color(hex: 0x1b2a26))
-                        .background(done ? Color.white.opacity(0.18) : Theme.sun,
-                                    in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .foregroundStyle(done ? Color.white : Theme.onSun)
+                        .background(done ? Color.white.opacity(0.2) : Theme.sun,
+                                    in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                 }
                 .buttonStyle(.plain)
                 .sensoryFeedback(.success, trigger: done)
-                .accessibilityHint(done ? "Marks it not done" : "Marks it done")
-                .padding(.top, 4)
+                .accessibilityHint(done ? "Marks it not prayed" : "Marks it prayed")
+                .padding(.top, 6)
             } else if let slot = moment.next, let start = slot.window.start {
-                Text("Next")
-                    .font(.footnote.weight(.semibold))
-                    .textCase(.uppercase)
-                    .opacity(0.8)
-                Text(slot.window.prayer.name).font(Theme.serif(.largeTitle))
+                eyebrow("Next")
+                Text(slot.window.prayer.name).font(Theme.font(.largeTitle, weight: .semibold))
                 Text("at \(Clock.time(start, in: zone)) · in \(Clock.remaining(from: now, to: start))")
-                    .font(.headline)
+                    .font(Theme.font(.headline, weight: .medium))
                     .monospacedDigit()
             } else {
-                Text("No prayer times for this calculation today.").font(.headline)
+                Text("No prayer times for this calculation today.").font(Theme.font(Theme.font(.headline, weight: .semibold)))
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(20)
         .foregroundStyle(.white)
-        .background(Color(hex: 0x1f4d41), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .background {
+            let prayer = subject?.window.prayer ?? .isha
+            PatternBackground(style: .of(prayer, day: moment.day), color: Theme.color(for: prayer))
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+    }
+
+    private func eyebrow(_ text: String) -> some View {
+        Text(text)
+            .font(Theme.font(.footnote, weight: .semibold))
+            .textCase(.uppercase)
+            .kerning(1)
+            .opacity(0.85)
     }
 }

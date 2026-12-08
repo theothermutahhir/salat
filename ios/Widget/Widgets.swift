@@ -4,7 +4,7 @@ import WidgetKit
 struct DayEntry: TimelineEntry {
     let date: Date
     let schedule: ScheduleCache?
-    let completions: Completions
+    let log: PrayerLog
 
     var moment: Moment? { schedule.flatMap { Moment(now: date, schedule: $0) } }
 }
@@ -29,7 +29,7 @@ struct DayProvider: TimelineProvider {
 
     private func entry(at date: Date) -> DayEntry {
         let stored = Storage.read(Storage.local)
-        return DayEntry(date: date, schedule: stored.schedule, completions: stored.completions)
+        return DayEntry(date: date, schedule: stored.schedule, log: stored.log)
     }
 
     /// A made-up afternoon for the widget gallery.
@@ -39,7 +39,7 @@ struct DayProvider: TimelineProvider {
         let offsets: [Double] = [-9, -7, -3, -1, -1, 1.2, 1.2, 3, 3, 8]
         let today = offsets.map { Int64(now.timeIntervalSince1970 + $0 * 3600) }
         let schedule = ScheduleCache(city: "", zone: TimeZone.current.identifier, firstDay: day, days: [today])
-        return DayEntry(date: now, schedule: schedule, completions: Completions(masks: [day: 3]))
+        return DayEntry(date: now, schedule: schedule, log: PrayerLog(days: [day: 5]))
     }
 }
 
@@ -54,45 +54,45 @@ struct TodayWidgetView: View {
                 if family != .systemSmall {
                     VStack(spacing: 5) {
                         ForEach(moment.today) { window in
-                            let done = entry.completions.isDone(window.prayer, on: moment.day)
+                            let done = entry.log.isDone(window.prayer, on: moment.day)
                             HStack {
                                 Text(window.prayer.name).fontWeight(window.contains(entry.date) ? .semibold : .regular)
                                 Spacer()
                                 Text(window.start.map { Clock.time($0, in: zone) } ?? "—").monospacedDigit()
                                 Image(systemName: done ? "checkmark.circle.fill" : "circle")
-                                    .foregroundStyle(done ? Theme.doneInk : Theme.muted)
+                                    .foregroundStyle(done ? Theme.sun : .white.opacity(0.6))
                             }
-                            .font(.caption)
-                            .foregroundStyle(window.contains(entry.date) ? Theme.ink : Theme.muted)
+                            .font(Theme.font(.caption))
+                            .foregroundStyle(.white.opacity(window.contains(entry.date) ? 1 : 0.75))
                         }
                     }
                 }
             }
         } else {
             Text("Open Salat to choose a city.")
-                .font(.footnote)
-                .foregroundStyle(Theme.muted)
+                .font(Theme.font(.footnote))
+                .foregroundStyle(.white.opacity(0.75))
         }
     }
 
     private func summary(_ moment: Moment, zone: TimeZone) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             if let slot = moment.current, let end = slot.window.end {
-                Text("Now").font(.caption2.weight(.semibold)).textCase(.uppercase).foregroundStyle(Theme.doneInk)
-                Text(slot.window.prayer.name).font(Theme.serif(.title2))
+                Text("Now").font(Theme.font(.caption2, weight: .semibold)).textCase(.uppercase).foregroundStyle(.white.opacity(0.85))
+                Text(slot.window.prayer.name).font(Theme.font(.title2, weight: .semibold))
                 Text("\(Clock.remaining(from: entry.date, to: end)) left")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Theme.warm)
-                Text("until \(Clock.time(end, in: zone))").font(.caption).foregroundStyle(Theme.muted)
+                    .font(Theme.font(.subheadline, weight: .semibold))
+                    .foregroundStyle(Theme.sun)
+                Text("until \(Clock.time(end, in: zone))").font(Theme.font(.caption)).foregroundStyle(.white.opacity(0.75))
             } else if let slot = moment.next, let start = slot.window.start {
-                Text("Next").font(.caption2.weight(.semibold)).textCase(.uppercase).foregroundStyle(Theme.doneInk)
-                Text(slot.window.prayer.name).font(Theme.serif(.title2))
-                Text("at \(Clock.time(start, in: zone))").font(.subheadline.weight(.semibold))
+                Text("Next").font(Theme.font(.caption2, weight: .semibold)).textCase(.uppercase).foregroundStyle(.white.opacity(0.85))
+                Text(slot.window.prayer.name).font(Theme.font(.title2, weight: .semibold))
+                Text("at \(Clock.time(start, in: zone))").font(Theme.font(.subheadline, weight: .semibold))
             }
             Spacer(minLength: 4)
-            PrayerDots(mask: entry.completions.masks[moment.day] ?? 0, size: 10)
+            PrayerDots(mask: entry.log.mask(on: moment.day), size: 10)
         }
-        .foregroundStyle(Theme.ink)
+        .foregroundStyle(.white)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
@@ -101,38 +101,16 @@ struct TodayWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "Today", provider: DayProvider()) { entry in
             TodayWidgetView(entry: entry)
-                .containerBackground(for: .widget) { Theme.paper }
+                .containerBackground(for: .widget) {
+                    if let moment = entry.moment, let prayer = (moment.current ?? moment.next)?.window.prayer {
+                        PatternBackground(style: .of(prayer, day: moment.day), color: Theme.color(for: prayer), strength: 0.2)
+                    } else {
+                        Theme.primary
+                    }
+                }
         }
         .configurationDisplayName("Today's prayers")
         .description("The prayer that is open now, how long is left, and today's checkmarks.")
-        .supportedFamilies([.systemSmall, .systemMedium])
-    }
-}
-
-struct TowerWidget: Widget {
-    var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "PrayerTower", provider: DayProvider()) { entry in
-            let total = entry.completions.total
-            VStack(alignment: .leading, spacing: 2) {
-                Spacer()
-                Text(TowerMilestone.current(for: total)?.name ?? "Prayer tower")
-                    .font(Theme.serif(.headline, weight: .semibold))
-                Text("\(total.formatted()) \(total == 1 ? "brick" : "bricks")")
-                    .font(.caption.weight(.medium))
-                    .monospacedDigit()
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .foregroundStyle(.white)
-            .containerBackground(for: .widget) {
-                ZStack {
-                    Color(hex: 0x1f4d41)
-                    if let landmark = TowerMilestone.current(for: total) { TowerPhoto(landmark: landmark) }
-                    LinearGradient(colors: [.clear, .black.opacity(0.8)], startPoint: .center, endPoint: .bottom)
-                }
-            }
-        }
-        .configurationDisplayName("Prayer Tower")
-        .description("The landmark your prayer tower has reached.")
         .supportedFamilies([.systemSmall, .systemMedium])
     }
 }
@@ -141,6 +119,5 @@ struct TowerWidget: Widget {
 struct SalatWidgets: WidgetBundle {
     var body: some Widget {
         TodayWidget()
-        TowerWidget()
     }
 }

@@ -27,7 +27,8 @@ struct PrayerCircle: Identifiable {
 ///
 /// A circle is one shared CloudKit zone. Its owner makes it and shares a link;
 /// anyone who opens the link joins. Each person writes a single record there:
-/// their name, today's five checkmarks, their streak and their brick total.
+/// their name, today's five checkmarks, how many prayers they have prayed in a row, and
+/// their total.
 /// Nothing else leaves the device, and there is no server of ours involved.
 @MainActor
 final class CircleStore: ObservableObject {
@@ -219,13 +220,13 @@ struct CircleSheet: View {
                     } header: {
                         Text("Shown to your circles")
                     } footer: {
-                        Text("People in a circle see your name, today's five checkmarks, your streak and your brick total.")
+                        Text("People in a circle see your name, today's five checkmarks and how many prayers you have prayed in a row.")
                     }
                     ForEach(circles.circles) { circle in
                         Section(circle.title) {
                             LabeledContent("People", value: "\(circle.members.count)")
                             if let url = circle.url {
-                                ShareLink(item: url, message: Text("Join my prayer circle in Salat for ADHD")) {
+                                ShareLink(item: url, message: Text("Join my prayer circle in Salat with ADHD")) {
                                     Label("Invite with a link", systemImage: "person.badge.plus")
                                 }
                             }

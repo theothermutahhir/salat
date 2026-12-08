@@ -174,9 +174,15 @@ struct ScheduleCache: Codable, Equatable {
 
 /// One prayer on one civil day.
 struct Slot: Equatable, Identifiable {
+    struct ID: Hashable {
+        let day: Int32
+        let prayer: Prayer
+    }
+
     let day: Int32
     let window: PrayerWindow
-    var id: String { "\(day)-\(window.prayer.rawValue)" }
+    var id: ID { ID(day: day, prayer: window.prayer) }
+    var position: Int { PrayerLog.position(window.prayer, on: day) }
 }
 
 /// Where a moment falls in the schedule.
@@ -186,6 +192,9 @@ struct Moment {
     /// The open prayer window, which can still be yesterday's Isha after midnight.
     let current: Slot?
     let next: Slot?
+    /// Position of the last prayer whose window has closed, and of the last one that has opened.
+    let lastEnded: Int
+    let latestStarted: Int
 
     init?(now: Date, schedule: ScheduleCache) {
         let day = Clock.civilDay(at: now, in: schedule.timeZone)
@@ -197,6 +206,10 @@ struct Moment {
         self.today = today
         current = slots.last { $0.window.contains(now) }
         next = slots.first { ($0.window.start ?? .distantPast) > now }
+        let known = before + today.map { Slot(day: day, window: $0) }
+        let fallback = PrayerLog.position(.maghrib, on: day - 1)
+        lastEnded = known.filter { ($0.window.end ?? $0.window.start ?? .distantFuture) <= now }.map(\.position).max() ?? fallback
+        latestStarted = max(lastEnded, known.filter { ($0.window.start ?? .distantFuture) <= now }.map(\.position).max() ?? fallback)
     }
 
     /// The times at which the picture changes, for widget timelines.
@@ -205,33 +218,97 @@ struct Moment {
     }
 }
 
-/// Which prayers were marked done, by civil day. One bit per prayer.
-struct Completions: Equatable {
-    var masks: [Int32: UInt8] = [:]
+/// What is recorded for one prayer on one day.
+enum Mark: UInt16 {
+    /// Nothing recorded. Once the window has passed, this is a missed prayer.
+    case none
+    /// Marked while its window was open.
+    case prayed
+    /// Made up later (qaza).
+    case madeUp
+    /// Prayed, but not logged at the time. Set when clearing days in bulk.
+    case cleared
 
-    func isDone(_ prayer: Prayer, on day: Int32) -> Bool {
-        (masks[day] ?? 0) & prayer.bit != 0
+    var isDone: Bool { self != .none }
+}
+
+/// The record of every prayer, by civil day. Two bits per prayer.
+struct PrayerLog: Equatable {
+    var days: [Int32: UInt16] = [:]
+
+    /// Prayers are numbered in order across days, five a day.
+    static func position(_ prayer: Prayer, on day: Int32) -> Int { Int(day) * 5 + Int(prayer.rawValue) }
+
+    func mark(_ prayer: Prayer, on day: Int32) -> Mark {
+        Mark(rawValue: ((days[day] ?? 0) >> (UInt16(prayer.rawValue) * 2)) & 3) ?? .none
     }
 
-    func count(on day: Int32) -> Int {
-        (masks[day] ?? 0).nonzeroBitCount
+    func isDone(_ prayer: Prayer, on day: Int32) -> Bool { mark(prayer, on: day).isDone }
+
+    mutating func set(_ mark: Mark, _ prayer: Prayer, on day: Int32) {
+        let shift = UInt16(prayer.rawValue) * 2
+        let value = ((days[day] ?? 0) & ~(3 << shift)) | (mark.rawValue << shift)
+        days[day] = value == 0 ? nil : value
     }
 
-    var total: Int { masks.values.reduce(0) { $0 + $1.nonzeroBitCount } }
-
-    mutating func toggle(_ prayer: Prayer, on day: Int32) {
-        let value = (masks[day] ?? 0) ^ prayer.bit
-        masks[day] = value == 0 ? nil : value
+    /// One bit per prayer that is done in any way.
+    func mask(on day: Int32) -> UInt8 {
+        Prayer.allCases.reduce(0) { isDone($1, on: day) ? $0 | $1.bit : $0 }
     }
 
-    /// Days in a row with all five. An unfinished today keeps yesterday's
-    /// streak until midnight.
-    func streak(today: Int32) -> Int {
-        var day = masks[today] == 31 ? today : today - 1
+    func count(on day: Int32) -> Int { mask(on: day).nonzeroBitCount }
+
+    private func isDone(at position: Int) -> Bool {
+        guard let prayer = Prayer(rawValue: Int32(position % 5)) else { return false }
+        return isDone(prayer, on: Int32(position / 5))
+    }
+
+    /// Prayers in a row up to now. A prayer whose window is still open does not
+    /// break the run, and counts once it is marked.
+    func run(lastEnded: Int, latestStarted: Int) -> Int {
         var result = 0
-        while masks[day] == 31 {
+        if latestStarted > lastEnded {
+            for position in (lastEnded + 1)...latestStarted where isDone(at: position) { result += 1 }
+        }
+        var position = lastEnded
+        while position >= 0, isDone(at: position) {
             result += 1
-            day -= 1
+            position -= 1
+        }
+        return result
+    }
+
+    /// Done and due prayers over the seven days ending today, counting from the first day of use.
+    func week(today: Int32, since: Int32, latestStarted: Int) -> (done: Int, due: Int) {
+        var done = 0, due = 0
+        for day in max(since, today - 6)...max(since, today) {
+            for prayer in Prayer.allCases where Self.position(prayer, on: day) <= latestStarted {
+                due += 1
+                if isDone(prayer, on: day) { done += 1 }
+            }
+        }
+        return (done, due)
+    }
+
+    /// The prayer marked most often over the last four weeks, once there is something to go on.
+    func steadiest(today: Int32) -> Prayer? {
+        let counts = Prayer.allCases.map { prayer in
+            (prayer, ((today - 27)...today).filter { isDone(prayer, on: $0) }.count)
+        }
+        guard let best = counts.max(by: { $0.1 < $1.1 }), best.1 >= 3 else { return nil }
+        return best.0
+    }
+
+    /// Prayers whose window has passed with nothing recorded, oldest first.
+    func missed(since: Int32, lastEnded: Int) -> [Slot.ID] {
+        guard lastEnded >= 0 else { return [] }
+        var result: [Slot.ID] = []
+        let end = Int32(lastEnded / 5)
+        guard since <= end else { return [] }
+        for day in since...end {
+            for prayer in Prayer.allCases where Self.position(prayer, on: day) <= lastEnded && !isDone(prayer, on: day) {
+                result.append(Slot.ID(day: day, prayer: prayer))
+            }
         }
         return result
     }

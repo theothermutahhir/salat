@@ -9,13 +9,15 @@ struct SettingsView: View {
     @State private var name: String
     @State private var selectsCity = false
     let status: NotificationScheduler.Status
+    let here: City?
     let save: (Preferences, String) -> Void
 
-    init(preferences: Preferences, name: String, status: NotificationScheduler.Status,
+    init(preferences: Preferences, name: String, status: NotificationScheduler.Status, here: City?,
          save: @escaping (Preferences, String) -> Void) {
         _draft = State(initialValue: preferences)
         _name = State(initialValue: name)
         self.status = status
+        self.here = here
         self.save = save
     }
 
@@ -69,9 +71,6 @@ struct SettingsView: View {
                     Link("Quran text: Tanzil Project", destination: URL(string: "https://tanzil.net")!)
                     Link("Translation by Talal Itani, ClearQuran.com", destination: URL(string: "https://clearquran.com")!)
                     Link("Prayer time conventions: PrayTimes", destination: URL(string: "https://praytimes.org/docs/methods")!)
-                    ForEach(TowerMilestone.all) { landmark in
-                        Link("Photo of \(landmark.name): \(landmark.credit), \(landmark.license)", destination: landmark.source)
-                    }
                 }
                 .font(.footnote)
             }
@@ -90,14 +89,14 @@ struct SettingsView: View {
             }
         }
         .sheet(isPresented: $selectsCity) {
-            CityPicker { draft.city = $0 }
+            CityPicker(here: here) { draft.city = $0 }
         }
     }
 
     private var reminderStatus: String {
         switch status {
         case .off, .permissionRequired: "Allow notifications when you save to get prayer reminders."
-        case .denied: "Allow notifications for Salat for ADHD in iOS Settings."
+        case .denied: "Allow notifications for Salat in iOS Settings."
         case .noTimes: "No upcoming reminders are available for this calculation."
         case .scheduled(let last):
             "Scheduled through \(last.formatted(.dateTime.month(.abbreviated).day())). Open the app to refresh."
@@ -119,6 +118,7 @@ struct CityPicker: View {
     @State private var searchTask: Task<Void, Never>?
     @State private var searching = false
     @State private var message: String?
+    var here: City?
     let select: (City) -> Void
 
     private static let suggestions: [City] = [
@@ -146,6 +146,9 @@ struct CityPicker: View {
                 }
                 if let message {
                     Text(message).foregroundStyle(.secondary)
+                }
+                if let here, query.isEmpty {
+                    Section("Where you are now") { cityRows([here]) }
                 }
                 if !results.isEmpty {
                     Section("Search results") { cityRows(results) }

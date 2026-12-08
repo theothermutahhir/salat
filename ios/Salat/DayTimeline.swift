@@ -6,7 +6,7 @@ struct DayTimeline: View {
     let windows: [PrayerWindow]
     let now: Date
     let zone: TimeZone
-    let isDone: (Prayer) -> Bool
+    let mark: (Prayer) -> Mark
     let toggle: (Prayer) -> Void
 
     private let perHour: CGFloat = 26
@@ -76,7 +76,7 @@ struct DayTimeline: View {
         ZStack(alignment: .topLeading) {
             ForEach(hourMarks(layout)) { mark in
                 Text(hourLabel(mark.date))
-                    .font(.caption2)
+                    .font(Theme.font(.caption2))
                     .monospacedDigit()
                     .lineLimit(1)
                     .fixedSize()
@@ -134,11 +134,13 @@ struct DayTimeline: View {
 
     private func row(_ block: Block) -> some View {
         let window = block.window
-        let done = isDone(window.prayer)
+        let state = mark(window.prayer)
+        let done = state.isDone
+        let missed = !done && (window.end.map { $0 <= now } ?? false)
         let open = window.contains(now)
         let upcoming = window.start.map { $0 > now } ?? true
-        let fill = done ? Theme.doneFill : open ? Theme.now : Theme.idle
-        let ink = done ? Theme.doneInk : open ? Color.white : upcoming ? Theme.idleInk : Theme.muted
+        let fill = done ? Theme.doneFill : open ? Theme.color(for: window.prayer) : Theme.idle
+        let ink = done ? Theme.doneInk : open ? Color.white : missed ? Theme.warm : Theme.idleInk
         let times = [window.start, window.end].map { $0.map { Clock.time($0, in: zone) } ?? "—" }
 
         return Button {
@@ -146,13 +148,13 @@ struct DayTimeline: View {
         } label: {
             HStack(spacing: 10) {
                 Image(systemName: window.prayer.symbol)
-                    .font(.subheadline)
+                    .font(Theme.font(.subheadline))
                     .frame(width: 22)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(window.prayer.name).font(.body.weight(.semibold))
-                    Text("\(times[0]) – \(times[1])")
-                        .font(.caption)
+                    Text(window.prayer.name).font(Theme.font(.body, weight: .semibold))
+                    Text(state == .madeUp ? "Made up" : missed ? "Missed · tap when made up" : "\(times[0]) – \(times[1])")
+                        .font(Theme.font(.caption))
                         .monospacedDigit()
                         .opacity(0.85)
                 }
@@ -160,7 +162,7 @@ struct DayTimeline: View {
                 .minimumScaleFactor(0.8)
                 Spacer(minLength: 8)
                 Image(systemName: done ? "checkmark.circle.fill" : "circle")
-                    .font(.title2)
+                    .font(Theme.font(.title2))
                     .opacity(upcoming && !done ? 0.35 : 1)
             }
             .padding(.horizontal, 14)
@@ -174,7 +176,7 @@ struct DayTimeline: View {
         .allowsHitTesting(!upcoming || done)
         .sensoryFeedback(.success, trigger: done)
         .accessibilityLabel("\(window.prayer.name)\(open ? ", open now" : "")")
-        .accessibilityValue("\(done ? "Done. " : "")\(times[0]) to \(times[1])")
+        .accessibilityValue("\(state == .madeUp ? "Made up. " : done ? "Prayed. " : missed ? "Missed. " : "")\(times[0]) to \(times[1])")
         .accessibilityHint(done ? "Marks it not done" : "Marks it done")
     }
 }

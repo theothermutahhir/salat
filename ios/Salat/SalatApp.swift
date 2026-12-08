@@ -9,18 +9,21 @@ struct SalatApp: App {
     @StateObject private var state = AppState()
     @StateObject private var notifications = NotificationScheduler()
     @ObservedObject private var circles = CircleStore.shared
+    @StateObject private var location = LocationWatcher()
 
     var body: some Scene {
         WindowGroup {
-            TodayView(status: notifications.status, save: save, toggle: toggle)
+            TodayView(status: notifications.status, save: save)
                 .environmentObject(state)
                 .environmentObject(circles)
+                .environmentObject(location)
+                .environment(\.font, Theme.font(Theme.font(.body)))
                 .task { await refresh() }
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active { Task { await refresh() } }
                 }
                 .onChange(of: state.preferences) { _, _ in reschedule() }
-                .onChange(of: state.completions) { _, _ in Task { await publish() } }
+                .onChange(of: state.log) { _, _ in Task { await publish() } }
                 .onChange(of: state.name) { _, _ in Task { await publish() } }
         }
     }
@@ -28,10 +31,6 @@ struct SalatApp: App {
     private func save(_ value: Preferences) {
         state.save(value)
         reschedule(requestPermission: value.wantsReminders)
-    }
-
-    private func toggle(_ prayer: Prayer, on day: Int32) {
-        state.toggle(prayer, on: day)
     }
 
     /// Recomputes what the widget and the Watch show, and refills the reminder queue.
@@ -47,6 +46,7 @@ struct SalatApp: App {
         seedDemo()
         #endif
         reschedule()
+        location.check(against: state.preferences.city)
         await circles.refresh()
         await publish()
     }
@@ -58,18 +58,26 @@ struct SalatApp: App {
         let city = City(name: "Amsterdam", region: "Netherlands", latitude: 52.3676, longitude: 4.9041, zone: "Europe/Amsterdam")
         state.save(Preferences(city: city))
         let day = Clock.civilDay(at: .now, in: city.timeZone)
-        state.toggle(.fajr, on: day)
-        state.toggle(.dhuhr, on: day)
+        // A few weeks of history, with gaps, so the consistency wall and qaza have something to show.
+        for back in 1...24 {
+            for prayer in Prayer.allCases {
+                let roll = (back * 7 + Int(prayer.rawValue) * 13) % 10
+                if roll < 7 { state.set(.prayed, prayer, on: day - Int32(back)) } else if roll == 7 { state.set(.madeUp, prayer, on: day - Int32(back)) }
+            }
+        }
+        state.backdate(since: day - 24)
+        state.set(.prayed, .fajr, on: day)
     }
     #endif
 
     private func publish() async {
         guard let city = state.preferences.city else { return }
-        let day = Clock.civilDay(at: .now, in: city.timeZone)
-        await circles.publish(.init(id: state.memberID, name: state.name, day: day,
-                                    mask: state.completions.masks[day] ?? 0,
-                                    streak: state.completions.streak(today: day),
-                                    total: state.completions.total))
+        let now = Date()
+        guard let moment = Moment(now: now, schedule: PrayerCore.cache(now: now, preferences: state.preferences, city: city)) else { return }
+        await circles.publish(.init(id: state.memberID, name: state.name, day: moment.day,
+                                    mask: state.log.mask(on: moment.day),
+                                    streak: state.log.run(lastEnded: moment.lastEnded, latestStarted: moment.latestStarted),
+                                    total: state.log.days.values.reduce(0) { $0 + PrayerLog(days: [0: $1]).count(on: 0) }))
     }
 }
 

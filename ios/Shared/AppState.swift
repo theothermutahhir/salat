@@ -12,7 +12,9 @@ import WidgetKit
 @MainActor
 final class AppState: ObservableObject {
     @Published private(set) var preferences = Preferences()
-    @Published private(set) var completions = Completions()
+    @Published private(set) var log = PrayerLog()
+    /// The first day the app was used. Nothing before it counts as missed.
+    @Published private(set) var since: Int32 = 0
     @Published private(set) var schedule: ScheduleCache?
     @Published private(set) var name = ""
 
@@ -43,11 +45,6 @@ final class AppState: ObservableObject {
         if let observer { NotificationCenter.default.removeObserver(observer) }
     }
 
-    func save(_ value: Preferences) {
-        preferences = value
-        if let data = try? JSONEncoder().encode(value) { write(Storage.preferencesKey, data) }
-    }
-
     func save(name value: String) {
         name = value.trimmingCharacters(in: .whitespacesAndNewlines)
         write(Storage.nameKey, name)
@@ -59,11 +56,38 @@ final class AppState: ObservableObject {
         if let data = try? JSONEncoder().encode(value) { write(Storage.scheduleKey, data) }
     }
 
-    func toggle(_ prayer: Prayer, on day: Int32) {
-        completions.toggle(prayer, on: day)
-        let bucket = Storage.bucket(day)
-        let days = completions.masks.filter { Storage.bucket($0.key) == bucket }
-        write(Storage.doneKey(bucket), Storage.encode(days))
+    func save(_ value: Preferences) {
+        if since == 0, let city = value.city {
+            since = Clock.civilDay(at: .now, in: city.timeZone)
+            write(Storage.sinceKey, Int(since))
+        }
+        preferences = value
+        if let data = try? JSONEncoder().encode(value) { write(Storage.preferencesKey, data) }
+    }
+
+    func set(_ mark: Mark, _ prayer: Prayer, on day: Int32) {
+        log.set(mark, prayer, on: day)
+        store(buckets: [Storage.bucket(day)])
+    }
+
+    /// Records every listed prayer the same way, for clearing days in bulk.
+    func set(_ mark: Mark, for slots: [Slot.ID]) {
+        for slot in slots { log.set(mark, slot.prayer, on: slot.day) }
+        store(buckets: Set(slots.map { Storage.bucket($0.day) }))
+    }
+
+    #if DEBUG
+    /// For demo data only: pretend the app has been in use since an earlier day.
+    func backdate(since day: Int32) {
+        since = day
+        write(Storage.sinceKey, Int(day))
+    }
+    #endif
+
+    private func store(buckets: Set<Int32>) {
+        for bucket in buckets {
+            write(Storage.logKey(bucket), Storage.encode(log.days.filter { Storage.bucket($0.key) == bucket }))
+        }
     }
 
     /// Copies what changed on another device into local storage.
@@ -80,7 +104,8 @@ final class AppState: ObservableObject {
     private func load() {
         let snapshot = Storage.read(local)
         preferences = snapshot.preferences
-        completions = snapshot.completions
+        log = snapshot.log
+        since = Int32(local.integer(forKey: Storage.sinceKey))
         schedule = snapshot.schedule
         name = local.string(forKey: Storage.nameKey) ?? ""
         memberID = local.string(forKey: Storage.memberKey) ?? ""
@@ -105,10 +130,11 @@ enum Storage {
     static let scheduleKey = "schedule"
     static let nameKey = "name"
     static let memberKey = "member"
+    static let sinceKey = "since"
 
     struct Snapshot {
         var preferences = Preferences()
-        var completions = Completions()
+        var log = PrayerLog()
         var schedule: ScheduleCache?
     }
 
@@ -118,14 +144,14 @@ enum Storage {
         return group.flatMap { UserDefaults(suiteName: $0) } ?? .standard
     }
 
-    /// Completions are stored in 32-day buckets so one change rewrites little.
+    /// The log is stored in 32-day buckets so one change rewrites little.
     static func bucket(_ day: Int32) -> Int32 { day >> 5 }
-    static func doneKey(_ bucket: Int32) -> String { "done.\(bucket)" }
+    static func logKey(_ bucket: Int32) -> String { "log.\(bucket)" }
     static func synced(_ key: String) -> Bool {
-        key.hasPrefix("done.") || [preferencesKey, scheduleKey, nameKey, memberKey].contains(key)
+        key.hasPrefix("log.") || [preferencesKey, scheduleKey, nameKey, memberKey, sinceKey].contains(key)
     }
 
-    static func encode(_ days: [Int32: UInt8]) -> Data {
+    static func encode(_ days: [Int32: UInt16]) -> Data {
         let keyed = Dictionary(uniqueKeysWithValues: days.map { (String($0.key), Int($0.value)) })
         return (try? JSONEncoder().encode(keyed)) ?? Data()
     }
@@ -139,11 +165,11 @@ enum Storage {
         if let data = defaults.data(forKey: scheduleKey) {
             snapshot.schedule = try? JSONDecoder().decode(ScheduleCache.self, from: data)
         }
-        for (key, value) in defaults.dictionaryRepresentation() where key.hasPrefix("done.") {
+        for (key, value) in defaults.dictionaryRepresentation() where key.hasPrefix("log.") {
             guard let data = value as? Data,
                   let days = try? JSONDecoder().decode([String: Int].self, from: data) else { continue }
             for (day, mask) in days {
-                if let day = Int32(day), mask > 0 { snapshot.completions.masks[day] = UInt8(mask & 31) }
+                if let day = Int32(day), mask > 0 { snapshot.log.days[day] = UInt16(mask & 1023) }
             }
         }
         return snapshot

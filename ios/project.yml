@@ -18,7 +18,7 @@ targets:
   Salat:
     type: application
     platform: iOS
-    sources: [Salat, Shared, Tower, Resources]
+    sources: [Salat, Shared, Resources]
     dependencies:
       - target: SalatWidget
       - target: SalatWatch
@@ -63,12 +63,14 @@ targets:
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         ITSAppUsesNonExemptEncryption: false
         CKSharingSupported: true
+        UIAppFonts: [Outfit-Regular.ttf, Outfit-Medium.ttf, Outfit-SemiBold.ttf]
+        NSLocationWhenInUseUsageDescription: Salat checks whether you are still in the city your prayer times are for. Your location stays on this device.
         SalatAppGroup: group.$(SALAT_BUNDLE_ID)
         SalatCloudContainer: iCloud.$(SALAT_BUNDLE_ID)
   SalatWidget:
     type: app-extension
     platform: iOS
-    sources: [Widget, Shared, Tower, Resources/Assets.xcassets]
+    sources: [Widget, Shared, Resources/Assets.xcassets, Resources/Fonts]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(SALAT_BUNDLE_ID).widget
@@ -85,12 +87,13 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         SalatAppGroup: group.$(SALAT_BUNDLE_ID)
+        UIAppFonts: [Outfit-Regular.ttf, Outfit-Medium.ttf, Outfit-SemiBold.ttf]
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
   SalatWatch:
     type: application
     platform: watchOS
-    sources: [Watch, Shared, Resources/Assets.xcassets]
+    sources: [Watch, Shared, Resources/Assets.xcassets, Resources/Fonts]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(SALAT_BUNDLE_ID).watchkitapp
@@ -106,6 +109,7 @@ targets:
         CFBundleDisplayName: Salat
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UIAppFonts: [Outfit-Regular.ttf, Outfit-Medium.ttf, Outfit-SemiBold.ttf]
         WKApplication: true
         WKCompanionAppBundleIdentifier: $(SALAT_BUNDLE_ID)
 schemes:
