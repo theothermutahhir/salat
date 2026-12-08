@@ -67,18 +67,15 @@ struct ConsistencyCard: View {
                 for column in 0..<days {
                     let day = standing.today - Int32(days - 1 - column)
                     let x = tile * CGFloat(column) + gap * CGFloat(column / 7)
-                    // A complete day stands out: a gold bar glows behind its five tiles.
-                    if log.count(on: day) == 5 {
-                        let bar = Path(roundedRect: CGRect(x: x, y: 0, width: tile, height: tile * 5).insetBy(dx: 0.2, dy: 0.2),
-                                       cornerRadius: tile * 0.34)
-                        var glow = context
-                        glow.addFilter(.shadow(color: Theme.sun.opacity(0.9), radius: 3))
-                        glow.fill(bar, with: .color(Theme.sun))
-                    }
+                    // On a complete day the five tiles turn into stars.
+                    let complete = log.count(on: day) == 5
                     let paused = log.isPaused(day)
                     for prayer in Prayer.allCases {
                         let box = CGRect(x: x, y: tile * CGFloat(prayer.rawValue), width: tile, height: tile).insetBy(dx: 1.6, dy: 1.6)
-                        let shape = Path(roundedRect: box, cornerRadius: box.width * 0.22)
+                        let shape = complete
+                            ? StarGeometry.star(center: CGPoint(x: box.midX, y: box.midY), apothem: tile / 2 - 0.3, sides: 8,
+                                                rotation: .pi / 8, angle: 62 * .pi / 180)
+                            : Path(roundedRect: box, cornerRadius: box.width * 0.22)
                         let position = PrayerLog.position(prayer, on: day)
                         switch log.mark(prayer, on: day) {
                         case .prayed, .cleared: context.fill(shape, with: .color(Theme.primary))
