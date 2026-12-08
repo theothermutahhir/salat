@@ -9,7 +9,7 @@ permissions:
 jobs:
   preview:
     runs-on: macos-26
-    timeout-minutes: 20
+    timeout-minutes: 45
     env:
       HOMEBREW_NO_AUTO_UPDATE: '1'
     steps:
@@ -49,7 +49,7 @@ jobs:
                       sys.exit(0)
           sys.exit("No simulator named " + prefix)
           ' "$1")"
-            xcrun simctl boot "$device" || true
+            # Each simulator is started once and reused for its other screens.
             xcrun simctl bootstatus "$device" -b
             xcrun simctl ui "$device" appearance "$3"
             xcrun simctl status_bar "$device" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --batteryState charged --batteryLevel 100
@@ -57,19 +57,19 @@ jobs:
             SIMCTL_CHILD_SALAT_DEMO="${4:-today}" xcrun simctl launch --terminate-running-process "$device" dev.salat.app
             sleep 6
             xcrun simctl io "$device" screenshot "$RUNNER_TEMP/salat-preview/$2.png"
-            xcrun simctl shutdown "$device"
           }
           # App Store sizes: the 6.9 inch iPhone and the 13 inch iPad.
           shoot "iPhone 17 Pro Max" iphone-1-today light today
           shoot "iPhone 17 Pro Max" iphone-2-missed light missed
           shoot "iPhone 17 Pro Max" iphone-3-intro light intro
           shoot "iPhone 17 Pro Max" iphone-4-dark dark today
+          xcrun simctl shutdown all
           shoot "iPad Pro 13-inch" ipad-1-today light today
           shoot "iPad Pro 13-inch" ipad-2-missed light missed
           shoot "iPad Pro 13-inch" ipad-3-dark dark today
 
       - name: Upload preview
-        if: ${{ !cancelled() }}
+        if: ${{ always() }}
         uses: actions/upload-artifact@v4
         with:
           name: salat-ios-preview
