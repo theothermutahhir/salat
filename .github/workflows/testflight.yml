@@ -22,7 +22,8 @@ permissions:
 
 jobs:
   ios:
-    runs-on: macos-26
+    # macos-15 has far more runners than macos-26. App Store Connect needs Xcode 26, which it also carries.
+    runs-on: macos-15
     environment: testflight
     timeout-minutes: 45
     env:
@@ -35,6 +36,11 @@ jobs:
       CERT_ID: ${{ secrets.DIST_CERT_ID }}
     steps:
       - uses: actions/checkout@v4
+      - name: Select Xcode 26
+        run: |
+          xcode="$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
+          sudo xcode-select -s "$xcode"
+          xcodebuild -version
       - run: brew install odin xcodegen
       - run: xcodegen
         working-directory: ios
