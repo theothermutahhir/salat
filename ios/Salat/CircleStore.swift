@@ -134,9 +134,22 @@ final class CircleStore: ObservableObject {
         let share = CKShare(recordZoneID: zone.zoneID)
         share[CKShare.SystemFieldKey.title] = title
         share.publicPermission = .readWrite
-        let result = try await database.modifyRecords(saving: [share], deleting: [])
-        guard case .success(let saved)? = result.saveResults[share.recordID],
-              let url = (saved as? CKShare)?.url else { throw CKError(.internalError) }
+        // A zone without its share is a circle nobody can join, so it is removed again if the share fails.
+        let url: URL
+        do {
+            let result = try await database.modifyRecords(saving: [share], deleting: [])
+            switch result.saveResults[share.recordID] {
+            case .success(let saved)?:
+                guard let link = (saved as? CKShare)?.url else { throw CKError(.internalError) }
+                url = link
+            case .failure(let error)?: throw error
+            case nil: throw CKError(.internalError)
+            }
+        } catch {
+            _ = try? await database.deleteRecordZone(withID: zone.zoneID)
+            await refresh()
+            throw error
+        }
         await reloadAndPublish()
         return url
     }
