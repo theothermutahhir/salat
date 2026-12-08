@@ -1,0 +1,62 @@
+name: iOS simulator preview
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    runs-on: macos-15
+    timeout-minutes: 20
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install Odin
+        run: |
+          brew install odin
+          odin version
+
+      - name: Build Salat for iOS Simulator
+        run: |
+          xcodebuild -project ios/Salat.xcodeproj -scheme Salat \
+            -configuration Debug -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/salat-build" CODE_SIGNING_ALLOWED=NO build
+          mkdir -p "$RUNNER_TEMP/salat-preview"
+          ditto -c -k --keepParent \
+            "$RUNNER_TEMP/salat-build/Build/Products/Debug-iphonesimulator/Salat.app" \
+            "$RUNNER_TEMP/salat-preview/Salat.app.zip"
+
+      - name: Launch Salat and capture the screen
+        run: |
+          device="$(xcrun simctl list devices available --json | python3 -c '
+          import json, sys
+          runtimes = json.load(sys.stdin)["devices"]
+          for runtime in sorted(runtimes, key=lambda value: tuple(map(int, value.split("iOS-")[-1].split("-"))) if "iOS-" in value else (), reverse=True):
+              for device in runtimes[runtime]:
+                  if device["name"] == "iPhone 16":
+                      print(device["udid"])
+                  sys.exit(0)
+          sys.exit("No available iPhone 16 simulator")
+          ')"
+          xcrun simctl boot "$device"
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl status_bar "$device" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --batteryState unplugged --batteryLevel 100
+          xcrun simctl install "$device" "$RUNNER_TEMP/salat-build/Build/Products/Debug-iphonesimulator/Salat.app"
+          xcrun simctl launch "$device" dev.salat.app
+          sleep 3
+          xcrun simctl io "$device" screenshot "$RUNNER_TEMP/salat-preview/Salat.png"
+
+      - name: Upload preview
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: salat-ios-preview
+          path: ${{ runner.temp }}/salat-preview/
+          if-no-files-found: ignore
+          retention-days: 7
