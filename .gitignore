@@ -2,3 +2,7 @@
 DerivedData/
 xcuserdata/
 *.xcuserstate
+*.docx
+node_modules/
+ios/*.xcodeproj/
+build/

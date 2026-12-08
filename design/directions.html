@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Salat for ADHD: design directions</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { background: #e9e6df; color: #1d2422; font: 15px/1.45 ui-sans-serif, system-ui, -apple-system, sans-serif; padding: 32px; }
+  h1 { font: 500 30px/1.1 Georgia, serif; }
+  .lead { color: #5b625f; margin: 6px 0 28px; max-width: 70ch; }
+  .row { display: flex; gap: 36px; flex-wrap: wrap; align-items: flex-start; }
+  .col { width: 360px; }
+  .col h2 { font: 600 17px/1.2 inherit; margin: 14px 0 4px; }
+  .col h2 b { font: 600 12px ui-monospace, monospace; color: #2f7a66; margin-right: 6px; }
+  .col p { color: #5b625f; font-size: 13.5px; }
+  .phone { width: 360px; height: 760px; border-radius: 46px; overflow: hidden; position: relative; box-shadow: 0 0 0 9px #15191a, 0 24px 50px #0003; }
+  .serif { font-family: "New York", "Iowan Old Style", Georgia, serif; }
+  .num { font-variant-numeric: tabular-nums; }
+  .ar { font-family: "Geeza Pro", "Noto Naskh Arabic", "Amiri", serif; direction: rtl; }
+  .extras { display: flex; gap: 14px; margin-top: 16px; align-items: flex-end; }
+  .watch { width: 150px; height: 182px; border-radius: 38px; background: #000; color: #fff; box-shadow: 0 0 0 6px #2a2d2f; padding: 16px 14px; position: relative; overflow: hidden; }
+  .widget { width: 150px; height: 150px; border-radius: 26px; padding: 14px; box-shadow: 0 6px 18px #0002; }
+  .cap { font-size: 11px; color: #5b625f; margin-top: 8px; text-align: center; }
+
+  /* A: Sky */
+  .a { background: linear-gradient(180deg, #2b4a78 0%, #6f7fae 34%, #e6a777 68%, #f6d9a6 100%); color: #fff; padding: 58px 24px 24px; }
+  .a .top { display: flex; justify-content: space-between; font-size: 13px; opacity: .9; }
+  .a .arc { display: block; width: 100%; margin-top: 14px; }
+  .a .name { font-size: 64px; line-height: 1; letter-spacing: -.03em; margin-top: 2px; }
+  .a .left { font-size: 20px; font-weight: 600; margin-top: 8px; }
+  .a .left span { opacity: .78; font-weight: 400; }
+  .a .cta { display: block; width: 100%; border: 0; border-radius: 22px; padding: 18px; margin-top: 20px; font: 600 18px/1 inherit; background: #fffaf0; color: #2a3350; }
+  .a .chips { display: flex; justify-content: space-between; margin-top: 18px; }
+  .a .chip { text-align: center; font-size: 11px; width: 56px; padding: 8px 0; border-radius: 14px; background: #ffffff26; }
+  .a .chip b { display: block; font-size: 13px; }
+  .a .chip.now { background: #fffaf0; color: #2a3350; }
+  .a .chip.done { opacity: .75; }
+  .a .card { margin-top: 14px; border-radius: 20px; background: #20294699; padding: 14px 16px; font-size: 13px; }
+  .a .card .ar { font-size: 22px; line-height: 1.6; }
+  .a .card small { opacity: .75; }
+  .a .fam { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 12.5px; }
+  .av { width: 26px; height: 26px; border-radius: 50%; display: inline-grid; place-items: center; font: 600 11px/1 inherit; color: #fff; }
+
+  /* B: Focus */
+  .b { background: #0e1513; color: #eef3ee; padding: 58px 26px 26px; display: flex; flex-direction: column; }
+  .b .top { display: flex; justify-content: space-between; font-size: 13px; color: #8d9a94; }
+  .b .label { margin-top: 70px; font-size: 14px; letter-spacing: .12em; text-transform: uppercase; color: #7fd1b3; }
+  .b .name { font-size: 88px; line-height: .95; letter-spacing: -.04em; margin-top: 6px; }
+  .b .count { font-size: 44px; font-weight: 600; margin-top: 30px; letter-spacing: -.02em; }
+  .b .count small { font-size: 15px; font-weight: 400; color: #8d9a94; letter-spacing: 0; margin-left: 6px; }
+  .b .bar { height: 14px; border-radius: 7px; background: #1e2a26; margin-top: 14px; overflow: hidden; }
+  .b .bar i { display: block; height: 100%; width: 48%; border-radius: 7px; background: linear-gradient(90deg, #7fd1b3, #ffb84a); }
+  .b .ends { display: flex; justify-content: space-between; font-size: 12px; color: #8d9a94; margin-top: 8px; }
+  .b .cta { border: 0; border-radius: 26px; padding: 22px; margin-top: auto; font: 600 20px/1 inherit; background: #ffb84a; color: #2a1a00; }
+  .b .dots { display: flex; justify-content: center; gap: 16px; margin-top: 22px; }
+  .b .dots i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #3a4944; }
+  .b .dots i.done { background: #7fd1b3; border-color: #7fd1b3; }
+  .b .dots i.now { border-color: #ffb84a; box-shadow: 0 0 0 4px #ffb84a33; }
+  .b .foot { text-align: center; font-size: 12.5px; color: #8d9a94; margin-top: 14px; }
+
+  /* C: Timeline */
+  .c { background: #f7f4ec; color: #1b2a26; padding: 58px 20px 20px; }
+  .c .top { display: flex; justify-content: space-between; align-items: baseline; }
+  .c .top h3 { font-size: 30px; font-weight: 500; letter-spacing: -.03em; }
+  .c .top span { font-size: 13px; color: #6a756f; }
+  .c .sum { margin-top: 4px; font-size: 14px; color: #6a756f; }
+  .c .sum b { color: #b4571a; }
+  .c .day { position: relative; height: 430px; margin-top: 14px; }
+  .c .hr { position: absolute; left: 0; width: 34px; font-size: 10.5px; color: #98a19b; transform: translateY(-50%); }
+  .c .blk { position: absolute; left: 40px; right: 0; border-radius: 14px; padding: 7px 12px; display: flex; justify-content: space-between; align-items: center; font-size: 14px; font-weight: 600; background: #e7ece4; color: #31453e; }
+  .c .blk small { font-weight: 400; font-size: 12px; color: #6a756f; }
+  .c .blk.done { background: #d9eadf; color: #24624e; }
+  .c .blk.now { background: #1f4d41; color: #fff; box-shadow: 0 8px 20px #1f4d4140; }
+  .c .blk.now small { color: #cfe6dc; }
+  .c .tick { width: 24px; height: 24px; border-radius: 50%; border: 2px solid currentColor; display: grid; place-items: center; font-size: 13px; opacity: .8; }
+  .c .blk.done .tick { background: #24624e; color: #fff; border-color: #24624e; opacity: 1; }
+  .c .nowline { position: absolute; left: 30px; right: -6px; height: 2px; background: #e0622a; }
+  .c .nowline::before { content: ""; position: absolute; left: -5px; top: -4px; width: 10px; height: 10px; border-radius: 50%; background: #e0622a; }
+  .c .people { margin-top: 12px; border-radius: 18px; background: #fff; padding: 12px 14px; }
+  .c .people h4 { font-size: 12px; font-weight: 600; color: #6a756f; margin-bottom: 8px; }
+  .c .p { display: flex; align-items: center; gap: 10px; font-size: 13.5px; padding: 4px 0; }
+  .c .p .d { margin-left: auto; display: flex; gap: 4px; }
+  .c .p .d i { width: 9px; height: 9px; border-radius: 50%; background: #dfe5dd; }
+  .c .p .d i.on { background: #2f7a66; }
+  .c .p em { font-style: normal; font-size: 12px; color: #b4571a; width: 44px; text-align: right; }
+</style>
+<body>
+<h1>Salat for ADHD: three directions</h1>
+<p class="lead">Same moment in all three: Amsterdam, 15:16, Asr is open until 16:28, Fajr and Dhuhr are done. Rough layouts to react to, not final styling. Each shows how Ayah of the day and family would sit in it.</p>
+<div class="row">
+
+<div class="col">
+<div class="phone a">
+  <div class="top"><span>Amsterdam ▾</span><span>Tue 8 Dec</span></div>
+  <svg class="arc" viewBox="0 0 340 222" fill="none">
+    <path d="M25.1 208.8 A150 150 0 1 1 314.9 208.8" stroke="#fff" stroke-opacity=".45" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 9"/>
+    <path d="M22.3 196 A150 150 0 0 1 299.9 95" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
+    <line x1="6" y1="170" x2="334" y2="170" stroke="#fff" stroke-opacity=".35"/>
+    <circle cx="22.3" cy="196" r="9" fill="#fff"/><path d="M18 196l3 3 6-6" stroke="#2b4a78" stroke-width="2"/>
+    <circle cx="175" cy="20" r="9" fill="#fff"/><path d="M171 20l3 3 6-6" stroke="#2b4a78" stroke-width="2"/>
+    <circle cx="270.4" cy="58.5" r="9" fill="none" stroke="#fff" stroke-width="3"/>
+    <circle cx="320" cy="170" r="7" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="2.5"/>
+    <circle cx="316.7" cy="201.2" r="7" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="2.5"/>
+    <circle cx="299.9" cy="95" r="22" fill="#ffd27a" fill-opacity=".35"/><circle cx="299.9" cy="95" r="13" fill="#ffd27a"/>
+    <text x="170" y="118" text-anchor="middle" fill="#fff" font-size="12" opacity=".85">now</text>
+    <text x="170" y="150" text-anchor="middle" fill="#fff" font-size="34" font-weight="600">15:16</text>
+  </svg>
+  <div class="name serif">Asr</div>
+  <div class="left num">1 h 12 min left <span>· until 16:28</span></div>
+  <button class="cta">I prayed Asr</button>
+  <div class="chips num">
+    <div class="chip done">Fajr<b>✓</b></div><div class="chip done">Dhuhr<b>✓</b></div><div class="chip now">Asr<b>14:08</b></div><div class="chip">Maghrib<b>16:28</b></div><div class="chip">Isha<b>18:19</b></div>
+  </div>
+  <div class="card">
+    <small>Ayah of the day · 94:5</small>
+    <div class="ar">فَإِنَّ مَعَ ٱلْعُسْرِ يُسْرًا</div>
+    For indeed, with hardship comes ease.
+    <div class="fam"><span class="av" style="background:#c7694a">A</span><span class="av" style="background:#4a7fc7;margin-left:-14px">Y</span><span class="av" style="background:#3c9a7a;margin-left:-14px">S</span> Amina and Yusuf prayed Dhuhr</div>
+  </div>
+</div>
+<h2><b>A</b>Sky</h2>
+<p>The day as the sun's path. The background follows the real sky from dawn to night, so a glance says where you are in the day. One prayer, one button.</p>
+<div class="extras">
+  <div><div class="watch" style="background:linear-gradient(180deg,#2b4a78,#b88a84)"><div style="font-size:11px;opacity:.8">Asr · until 16:28</div><div class="serif" style="font-size:34px;line-height:1.1;margin-top:18px">1 h 12</div><div style="font-size:11px;opacity:.8">left</div><div style="position:absolute;left:14px;right:14px;bottom:14px;background:#fffaf0;color:#2a3350;border-radius:14px;text-align:center;font:600 13px/1 inherit;padding:10px">Prayed</div></div><div class="cap">Watch</div></div>
+  <div><div class="widget" style="background:linear-gradient(180deg,#44609a,#e6a777);color:#fff"><div style="font-size:11px;opacity:.85">Asr</div><div class="serif" style="font-size:30px;line-height:1.1">1 h 12</div><div style="font-size:11px;opacity:.85">left · 16:28</div><div style="display:flex;gap:5px;margin-top:26px"><i style="width:12px;height:12px;border-radius:50%;background:#fff"></i><i style="width:12px;height:12px;border-radius:50%;background:#fff"></i><i style="width:12px;height:12px;border-radius:50%;border:2px solid #fff"></i><i style="width:12px;height:12px;border-radius:50%;border:2px solid #fff8"></i><i style="width:12px;height:12px;border-radius:50%;border:2px solid #fff8"></i></div></div><div class="cap">Widget</div></div>
+</div>
+</div>
+
+<div class="col">
+<div class="phone b">
+  <div class="top"><span>Amsterdam</span><span>🔥 12 days</span></div>
+  <div class="label">Now</div>
+  <div class="name serif">Asr</div>
+  <div class="count num">1:12<small>left to pray</small></div>
+  <div class="bar"><i></i></div>
+  <div class="ends num"><span>14:08</span><span>ends 16:28</span></div>
+  <button class="cta">Prayed ✓</button>
+  <div class="dots"><i class="done"></i><i class="done"></i><i class="now"></i><i></i><i></i></div>
+  <div class="foot">Next: Maghrib 16:28 · swipe up for today, family and ayah</div>
+</div>
+<h2><b>B</b>Focus</h2>
+<p>Only the current prayer. A bar drains as the window closes, to fight time blindness. Everything else is one swipe away so nothing competes for attention.</p>
+<div class="extras">
+  <div><div class="watch"><div style="font-size:11px;color:#7fd1b3;letter-spacing:.1em">NOW</div><div class="serif" style="font-size:30px;line-height:1.1">Asr</div><div class="num" style="font-size:26px;font-weight:600;margin-top:6px">1:12</div><div style="height:7px;border-radius:4px;background:#1e2a26;margin-top:8px"><i style="display:block;width:48%;height:100%;border-radius:4px;background:#ffb84a"></i></div><div style="position:absolute;left:14px;right:14px;bottom:14px;background:#ffb84a;color:#2a1a00;border-radius:14px;text-align:center;font:600 13px/1 inherit;padding:10px">Prayed ✓</div></div><div class="cap">Watch</div></div>
+  <div><div class="widget" style="background:#0e1513;color:#eef3ee"><div style="font-size:10px;color:#7fd1b3;letter-spacing:.1em">NOW</div><div class="serif" style="font-size:28px;line-height:1.1">Asr</div><div class="num" style="font-size:22px;font-weight:600;margin-top:8px">1:12 <span style="font-size:11px;font-weight:400;color:#8d9a94">left</span></div><div style="height:8px;border-radius:4px;background:#1e2a26;margin-top:10px"><i style="display:block;width:48%;height:100%;border-radius:4px;background:#ffb84a"></i></div></div><div class="cap">Widget</div></div>
+</div>
+</div>
+
+<div class="col">
+<div class="phone c">
+  <div class="top"><h3 class="serif">Today</h3><span>Amsterdam · Tue 8 Dec</span></div>
+  <div class="sum">2 of 5 done · Asr closes in <b>1 h 12 min</b></div>
+  <div class="day num">
+    <span class="hr" style="top:22px">06:00</span><span class="hr" style="top:154px">12:00</span><span class="hr" style="top:286px">18:00</span><span class="hr" style="top:418px">24:00</span>
+    <div class="blk done" style="top:35px;height:44px"><span>Fajr <small>06:35 – 08:36</small></span><span class="tick">✓</span></div>
+    <div class="blk done" style="top:166px;height:34px"><span>Dhuhr <small>12:33 – 14:08</small></span><span class="tick">✓</span></div>
+    <div class="blk now" style="top:202px;height:49px"><span>Asr <small>14:08 – 16:28</small></span><span class="tick"></span></div>
+    <div class="blk" style="top:253px;height:39px"><span>Maghrib <small>16:28 – 18:19</small></span><span class="tick"></span></div>
+    <div class="blk" style="top:294px;height:113px"><span>Isha <small>18:19 – 23:30</small></span><span class="tick"></span></div>
+    <div class="nowline" style="top:226px"></div>
+  </div>
+  <div class="people">
+    <h4>Family today</h4>
+    <div class="p"><span class="av" style="background:#c7694a">A</span>Amina<span class="d"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></span><em>🔥 31</em></div>
+    <div class="p"><span class="av" style="background:#4a7fc7">Y</span>Yusuf<span class="d"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></span><em>🔥 4</em></div>
+    <div class="p"><span class="av" style="background:#3c9a7a">S</span>You<span class="d"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></span><em>🔥 12</em></div>
+  </div>
+</div>
+<h2><b>C</b>Timeline</h2>
+<p>The whole day to scale. Each window is as tall as it is long, and a line shows now, so you can see how much room is left. Family sits on the same screen.</p>
+<div class="extras">
+  <div><div class="watch" style="background:#f7f4ec;color:#1b2a26"><div style="font-size:11px;color:#6a756f">2 of 5</div><div style="margin-top:8px;display:grid;gap:4px;font:600 11px/1 inherit"><div style="background:#d9eadf;color:#24624e;border-radius:7px;padding:5px 8px">Fajr ✓</div><div style="background:#d9eadf;color:#24624e;border-radius:7px;padding:5px 8px">Dhuhr ✓</div><div style="background:#1f4d41;color:#fff;border-radius:7px;padding:9px 8px">Asr · 1 h 12</div><div style="background:#e7ece4;border-radius:7px;padding:5px 8px">Maghrib</div><div style="background:#e7ece4;border-radius:7px;padding:5px 8px">Isha</div></div></div><div class="cap">Watch</div></div>
+  <div><div class="widget" style="background:#f7f4ec;color:#1b2a26"><div style="font-size:11px;color:#6a756f">2 of 5 · Asr</div><div class="serif" style="font-size:26px;line-height:1.1">1 h 12</div><div style="display:grid;gap:3px;margin-top:10px"><i style="height:8px;border-radius:4px;background:#24624e;width:40%"></i><i style="height:8px;border-radius:4px;background:#24624e;width:32%;margin-left:20%"></i><i style="height:8px;border-radius:4px;background:#e0622a;width:44%;margin-left:28%"></i><i style="height:8px;border-radius:4px;background:#dfe5dd;width:36%;margin-left:40%"></i><i style="height:8px;border-radius:4px;background:#dfe5dd;width:50%;margin-left:50%"></i></div></div><div class="cap">Widget</div></div>
+</div>
+</div>
+
+</div>
+<script>window.ideasReady = true;</script>
+</body>
+</html>

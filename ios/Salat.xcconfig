@@ -1,6 +1,8 @@
 ARCHS[sdk=iphoneos*] = arm64
 ARCHS[sdk=iphonesimulator*] = $(NATIVE_ARCH_ACTUAL)
 CODE_SIGN_STYLE = Automatic
+CODE_SIGN_ENTITLEMENTS = Salat.entitlements
+INFOPLIST_KEY_CFBundleDisplayName = Salat for ADHD
 CURRENT_PROJECT_VERSION = 1
 GENERATE_INFOPLIST_FILE = YES
 INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES

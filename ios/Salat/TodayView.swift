@@ -3,12 +3,13 @@ import SwiftUI
 struct TodayView: View {
     let preferences: Preferences
     let status: NotificationScheduler.Status
+    @ObservedObject var progress: PrayerProgress
     let save: (Preferences) -> Void
 
     @State private var showsSettings = false
     @State private var showsCityPicker = false
 
-    private let accent = Color(red: 0.21, green: 0.38, blue: 0.31)
+    private let accent = Color(red: 0.19, green: 0.40, blue: 0.32)
 
     var body: some View {
         NavigationStack {
@@ -30,7 +31,7 @@ struct TodayView: View {
                 }
             }
             .background(Color(uiColor: .systemGroupedBackground))
-            .navigationTitle("Salat")
+            .navigationTitle("Salat for ADHD")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -55,6 +56,8 @@ struct TodayView: View {
     }
 
     private func schedule(city: City, now: Date) -> some View {
+        let snapshot = progress.snapshot(city: city, now: now)
+        let day = PrayerCore.civilDay(at: now, city: city)
         let calendar = PrayerCore.calendar(for: city)
         let today = PrayerCore.windows(for: now, preferences: preferences, city: city)
         let yesterday = calendar.date(byAdding: .day, value: -1, to: now) ?? now
@@ -87,11 +90,29 @@ struct TodayView: View {
                 nextCard(prayer: next.prayer, date: start, city: city, now: now)
             }
 
+            HStack {
+                Text("\(snapshot.today) of 5 today")
+                    .font(.subheadline.weight(.semibold))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
+                    .background(accent.opacity(0.10), in: Capsule())
+                Spacer()
+                if snapshot.streak > 0 {
+                    Label("\(snapshot.streak) day streak", systemImage: "flame")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(accent)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 7)
+                        .background(accent.opacity(0.10), in: Capsule())
+                }
+            }
+
             VStack(spacing: 0) {
                 HStack {
                     Text("Prayer").frame(maxWidth: .infinity, alignment: .leading)
                     Text("Starts").frame(minWidth: 66, alignment: .trailing)
                     Text("Ends").frame(minWidth: 66, alignment: .trailing)
+                    Spacer().frame(width: 38)
                 }
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(.secondary)
@@ -100,10 +121,19 @@ struct TodayView: View {
 
                 ForEach(today) { row in
                     Divider().padding(.horizontal, 16)
-                    prayerRow(row, active: current?.id == row.id && row.contains(now), city: city)
+                    prayerRow(row, active: current?.id == row.id && row.contains(now),
+                              done: progress.isDone(row.prayer, day: day), city: city) {
+                        let time = Date()
+                        guard PrayerCore.civilDay(at: time, city: city) == day else { return }
+                        progress.toggle(row.prayer, day: day, city: city, now: time)
+                    }
                 }
             }
             .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 22))
+
+            TowerView(progress: snapshot)
+                .padding(14)
+                .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 22))
 
             Text(preferences.method.label + " · " + preferences.asr.label + " Asr")
                 .font(.footnote)
@@ -119,7 +149,9 @@ struct TodayView: View {
         let duration = Duration.seconds(minutes * 60).formatted(.units(allowed: [.hours, .minutes], width: .abbreviated))
         return VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("Next prayer").font(.subheadline.weight(.medium))
+                Text("Next prayer")
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(Color(red: 0.77, green: 0.92, blue: 0.84))
                 Spacer()
                 Image(systemName: prayer.symbol)
                     .font(.title2)
@@ -142,14 +174,13 @@ struct TodayView: View {
         .padding(22)
         .foregroundStyle(.white)
         .background(
-            LinearGradient(colors: [Color(red: 0.12, green: 0.26, blue: 0.22), accent],
-                           startPoint: .bottomLeading, endPoint: .topTrailing),
+            TowerBackdrop(),
             in: RoundedRectangle(cornerRadius: 23)
         )
         .accessibilityElement(children: .combine)
     }
 
-    private func prayerRow(_ row: PrayerWindow, active: Bool, city: City) -> some View {
+    private func prayerRow(_ row: PrayerWindow, active: Bool, done: Bool, city: City, toggle: @escaping () -> Void) -> some View {
         let start = row.start.map { displayTime($0, in: city) } ?? "—"
         let end = row.end.map { displayTime($0, in: city) } ?? "—"
         let overnight = if let first = row.start, let last = row.end {
@@ -158,24 +189,26 @@ struct TodayView: View {
             false
         }
 
-        return HStack {
-            Label(row.prayer.name, systemImage: row.prayer.symbol)
-                .foregroundStyle(active ? accent : .primary)
-                .fontWeight(active ? .semibold : .regular)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            Text(start).frame(minWidth: 66, alignment: .trailing)
-            VStack(alignment: .trailing, spacing: 2) {
-                Text(end)
-                if overnight { Text("Next day").font(.caption2).foregroundStyle(.secondary) }
-            }
-            .frame(minWidth: 66, alignment: .trailing)
+        return Button(action: toggle) {
+            HStack {
+                Label(row.prayer.name, systemImage: row.prayer.symbol)
+                    .foregroundStyle(active ? accent : .primary)
+                    .fontWeight(active ? .semibold : .regular)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text(start).frame(minWidth: 66, alignment: .trailing)
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(end)
+                    if overnight { Text("Next day").font(.caption2).foregroundStyle(.secondary) }
+                  }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 14)
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
         .monospacedDigit()
-        .padding(.horizontal, 16)
-        .padding(.vertical, 14)
-        .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(row.prayer.name)\(active ? ", current prayer" : "")")
-        .accessibilityValue("Starts \(row.start == nil ? "unavailable" : start), ends \(row.end == nil ? "unavailable" : end)\(overnight ? " next day" : "")")
+        .accessibilityHint(done ? "Marks prayer as not done" : "Marks prayer as done")
+        .accessibilityValue("\(done ? "Done. " : "")Starts \(row.start == nil ? "unavailable" : start), ends \(row.end == nil ? "unavailable" : end)\(overnight ? " next day" : "")")
     }
 
     private func displayTime(_ date: Date, in city: City) -> String {

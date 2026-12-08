@@ -212,3 +212,25 @@ salat_reminders :: proc "c" (day: i32, settings: ^Settings, after: i64, starts, 
     }
     return count
 }
+
+// Counts are indexed by civil day, beginning at first_day. An unfinished
+// current day leaves yesterday's streak intact until local midnight.
+@(export)
+salat_streak :: proc "c" (counts: [^]u8, length, first_day, today: i32) -> i32 {
+    if length <= 0 {
+        return 0
+    }
+    index := today - first_day
+    if index < 0 || index > length {
+        return 0
+    }
+    if index == length || counts[index] != 5 {
+        index -= 1
+    }
+    result: i32
+    for index >= 0 && counts[index] == 5 {
+        result += 1
+        index -= 1
+    }
+    return result
+}

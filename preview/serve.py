@@ -10,6 +10,10 @@ from urllib.parse import parse_qs, urlsplit
 from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parent
+ASSETS = ROOT.parent / "ios/Salat/Assets.xcassets"
+LANDMARKS = ASSETS / "TowerLandmarks.dataset/landmarks.json"
+PHOTOS = {f"/landmarks/{landmark['id']}.jpg": ASSETS / f"{landmark['id']}.imageset/photo.jpg"
+          for landmark in json.loads(LANDMARKS.read_text())}
 CITIES = {
     "Amsterdam": ("Netherlands", 52.3676, 4.9041, "Europe/Amsterdam"),
     "London": ("United Kingdom", 51.5072, -0.1276, "Europe/London"),
@@ -56,6 +60,10 @@ class Handler(BaseHTTPRequestHandler):
             self.send_body(json.dumps(body).encode(), "application/json")
         elif target.path == "/api/cities":
             self.send_body(json.dumps({city: item[0] for city, item in CITIES.items()}).encode(), "application/json")
+        elif target.path == "/api/landmarks":
+            self.send_body(LANDMARKS.read_bytes(), "application/json")
+        elif target.path in PHOTOS:
+            self.send_body(PHOTOS[target.path].read_bytes(), "image/jpeg")
         elif target.path in ("/", "/index.html"):
             self.send_body((ROOT / "index.html").read_bytes(), "text/html")
         else:
@@ -63,7 +71,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def send_body(self, body, content_type):
         self.send_response(200)
-        self.send_header("Content-Type", content_type + "; charset=utf-8")
+        self.send_header("Content-Type", content_type if content_type.startswith("image/") else content_type + "; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
