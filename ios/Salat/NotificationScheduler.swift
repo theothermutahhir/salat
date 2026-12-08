@@ -26,8 +26,9 @@ final class NotificationScheduler: ObservableObject {
         center.delegate = presenter
     }
 
-    /// No reminders are scheduled for days inside a pause.
-    var pauses: [Pause] = []
+    /// No reminders are scheduled for days inside a pause, and none about a
+    /// prayer ending once it has been marked.
+    var log = PrayerLog()
 
     func refresh(_ preferences: Preferences, requestPermission: Bool = false) {
         pending = (preferences, requestPermission || (pending?.1 ?? false))
@@ -76,8 +77,12 @@ final class NotificationScheduler: ObservableObject {
                 guard let prayer = Prayer(rawValue: item.prayer) else { continue }
                 let due = Date(timeIntervalSince1970: Double(item.due))
                 let boundary = Date(timeIntervalSince1970: Double(item.boundary))
-                let day = Clock.civilDay(at: due, in: city.timeZone)
-                if pauses.contains(where: { $0.contains(day) }) { continue }
+                // The day the prayer belongs to. Isha can end after midnight, which is still the day before's.
+                var day = Clock.civilDay(at: item.kind == 0 ? boundary : boundary.addingTimeInterval(-1), in: city.timeZone)
+                if item.kind != 0, prayer == .isha,
+                   Clock.calendar(in: city.timeZone).component(.hour, from: boundary) < 12 { day -= 1 }
+                if log.isPaused(day) { continue }
+                if item.kind != 0, log.isDone(prayer, on: day) { continue }
                 let content = UNMutableNotificationContent()
                 if item.kind == 0 {
                     content.title = "\(prayer.name) starts"
