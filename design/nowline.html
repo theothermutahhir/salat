@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Salat with ADHD: showing "now" on the timeline</title>
+<style>
+  @font-face { font-family: Jost; src: url(fonts/Jost.ttf); font-weight: 100 900; }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: #e4e2de; color: #1d2422; font: 15px/1.45 system-ui, sans-serif; padding: 24px; max-width: 1500px; margin: auto; }
+  h1 { font: 600 22px/1.2 system-ui; }
+  .lead { color: #5b625f; font-size: 14px; margin: 6px 0 14px; max-width: 75ch; }
+  .ctl { position: sticky; top: 0; z-index: 9; background: #e4e2de; padding: 8px 0 14px; display: flex; gap: 14px; align-items: center; }
+  .ctl input { flex: 1; } .ctl output { font-weight: 600; min-width: 5ch; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 26px 22px; }
+  figure h2 { font: 600 16px/1.3 system-ui; margin-bottom: 2px; }
+  figure p { font-size: 13.5px; color: #5b625f; margin-bottom: 10px; min-height: 5.2em; }
+  .tl { position: relative; width: 340px; height: 470px; background: #f4f6f1; border-radius: 22px; font-family: Jost, system-ui; color: #10302c; overflow: hidden; }
+  .hour { position: absolute; left: 14px; font-size: 11px; color: #5a6e69; transform: translateY(-50%); }
+  .b { position: absolute; left: 60px; right: 14px; border-radius: 14px; padding: 0 14px; display: flex; flex-direction: column; justify-content: center; overflow: hidden; }
+  .b b { font-size: 17px; font-weight: 600; position: relative; } .b span { font-size: 15px; font-weight: 500; position: relative; }
+  .done { background: #d5e8f5; color: #1f6fa8; } .open { background: #14806c; color: #fff; } .idle { background: #e6ebe5; color: #2c4540; }
+  .o { position: absolute; right: 14px; top: 50%; width: 24px; height: 24px; margin-top: -12px; border-radius: 50%; border: 2px solid currentColor; }
+  .done .o { background: currentColor; }
+  .x { position: absolute; pointer-events: none; }
+</style>
+<body>
+<h1>Showing "now" on the timeline</h1>
+<p class="lead">At the moment a red line runs across the whole width, over the prayer rows. Here are five ways to show the present without cutting through a row. Drag the slider to move the time of day; every version follows it.</p>
+<div class="ctl"><input id="t" type="range" min="390" max="1410" value="925"><output id="out"></output></div>
+<div class="grid">
+  <figure><h2>1 · Line in the margin only</h2><p>The line and dot stay in the hour column and stop at the rows, with the time written on it. Nothing crosses a row. This is how it was before, plus the time.</p><div class="tl" id="v1"></div></figure>
+  <figure><h2>2 · The open row fills up</h2><p>No line across. The part of the open prayer that has already passed is shaded darker, so the row itself shows how much is left. A small dot in the margin marks the exact time.</p><div class="tl" id="v2"></div></figure>
+  <figure><h2>3 · Pointer at the row's edge</h2><p>A small arrowhead on the left edge of the rows, pointing in at the present, with the time in the margin. The row's text is never touched.</p><div class="tl" id="v3"></div></figure>
+  <figure><h2>4 · Line behind the rows</h2><p>The line still spans the width but passes behind the rows, so it only shows in the margin and in the gaps between prayers.</p><div class="tl" id="v4"></div></figure>
+  <figure><h2>5 · Rail down the side</h2><p>A thin rail down the left of the rows: the part of the day that has passed is filled, the rest is faint, with a bead at the present. Reads like a progress bar for the day.</p><div class="tl" id="v5"></div></figure>
+</div>
+<script>
+const RED = '#d9534f', H0 = 6, PX = 26;                      // 26 px an hour, from 06:00
+const rows = [['Fajr', 391, 517], ['Dhuhr', 753, 851], ['Asr', 851, 987], ['Maghrib', 987, 1107], ['Isha', 1107, 1409]];
+const y = (m) => 14 + (m / 60 - H0) * PX * 0.98;
+const hm = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(Math.round(m % 60)).padStart(2, '0');
+function base(now, extra = () => '') {
+  let h = '';
+  for (let hr = 9; hr <= 21; hr += 3) h += `<div class="hour" style="top:${y(hr * 60)}px">${hr}:00</div>`;
+  for (const [name, a, b] of rows) {
+    const cls = now >= b ? 'done' : now >= a ? 'open' : 'idle', top = y(a), ht = Math.max(46, y(b) - y(a) - 4);
+    h += `<div class="b ${cls}" style="top:${top}px;height:${ht}px">${extra(name, a, b, cls, ht)}<b>${name}</b><span>${hm(a)} – ${hm(b)}</span><i class="o"></i></div>`;
+  }
+  return h;
+}
+const variants = {
+  v1: (n) => base(n) + `<div class="x" style="left:8px;top:${y(n) - 1}px;width:50px;height:2px;background:${RED}"></div><div class="x" style="left:4px;top:${y(n) - 5}px;width:10px;height:10px;border-radius:50%;background:${RED}"></div><div class="x" style="left:14px;top:${y(n) - 18}px;font:600 11px Jost;color:${RED}">${hm(n)}</div>`,
+  v2: (n) => base(n, (name, a, b, cls, ht) => cls === 'open' ? `<div class="x" style="left:0;right:0;top:0;height:${Math.min(1, (n - a) / (b - a)) * ht}px;background:#0a5346"></div>` : '') + `<div class="x" style="left:44px;top:${y(n) - 5}px;width:10px;height:10px;border-radius:50%;background:${RED}"></div><div class="x" style="left:8px;top:${y(n) - 8}px;font:600 11px Jost;color:${RED}">${hm(n)}</div>`,
+  v3: (n) => base(n) + `<div class="x" style="left:47px;top:${y(n) - 8}px;width:0;height:0;border:8px solid transparent;border-left:12px solid ${RED}"></div><div class="x" style="left:8px;top:${y(n) - 8}px;font:600 11px Jost;color:${RED}">${hm(n)}</div>`,
+  v4: (n) => `<div class="x" style="left:8px;right:0;top:${y(n) - 1}px;height:2px;background:${RED}"></div><div class="x" style="left:4px;top:${y(n) - 5}px;width:10px;height:10px;border-radius:50%;background:${RED}"></div>` + base(n),
+  v5: (n) => base(n) + `<div class="x" style="left:50px;top:${y(391)}px;width:4px;height:${y(1409) - y(391)}px;border-radius:2px;background:#10302c22"></div><div class="x" style="left:50px;top:${y(391)}px;width:4px;height:${Math.max(0, y(n) - y(391))}px;border-radius:2px;background:${RED}"></div><div class="x" style="left:45px;top:${y(n) - 7}px;width:14px;height:14px;border-radius:50%;background:${RED};box-shadow:0 0 0 3px #f4f6f1"></div><div class="x" style="left:8px;top:${y(n) - 22}px;font:600 11px Jost;color:${RED}">${hm(n)}</div>`,
+};
+const input = document.getElementById('t');
+function draw() { const n = Number(input.value); document.getElementById('out').textContent = hm(n); for (const [id, f] of Object.entries(variants)) document.getElementById(id).innerHTML = f(n); }
+input.oninput = draw; document.fonts.ready.then(draw); draw();
+</script>
+</body>
+</html>
