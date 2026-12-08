@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Salat with ADHD: compass, hour lines, monochrome pattern</title>
+<style>
+  @font-face { font-family: Jost; src: url(fonts/Jost.ttf); font-weight: 100 900; }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: #e4e2de; color: #1d2422; font: 15px/1.45 system-ui, sans-serif; padding: 24px; max-width: 1100px; margin: auto; }
+  h1 { font: 600 22px/1.2 system-ui; }
+  .lead { color: #5b625f; font-size: 14px; margin: 6px 0 18px; max-width: 72ch; }
+  .wrap { display: flex; gap: 36px; flex-wrap: wrap; align-items: flex-start; }
+  .ctl { flex: 1; min-width: 280px; display: grid; gap: 16px; }
+  .ctl label { display: grid; gap: 5px; font-size: 13.5px; font-weight: 600; }
+  .ctl label span { font-weight: 400; color: #5b625f; }
+  .ctl select, .ctl input[type=range] { width: 100%; font: inherit; }
+  .ctl select { padding: 6px 8px; border-radius: 9px; border: 1px solid #bdbab3; background: #fff; }
+  .check { display: flex !important; grid-template-columns: none; align-items: center; gap: 8px; }
+  .phone { position: relative; width: 393px; height: 852px; border-radius: 55px; overflow: hidden; box-shadow: 0 0 0 10px #15191a; font-family: Jost, system-ui; color: #10302c; background: #f4f6f1; margin: 10px; flex: none; }
+  .bg { position: absolute; inset: 0; }
+  .island { position: absolute; left: 50%; top: 11px; width: 126px; height: 37px; margin-left: -63px; border-radius: 19px; background: #000; z-index: 3; }
+  .scr { position: absolute; inset: 62px 20px 0; }
+  .head { display: flex; align-items: center; gap: 10px; }
+  .head h2 { font-size: 34px; font-weight: 600; letter-spacing: -.02em; flex: 1; line-height: 1.1; }
+  .head .city { font-size: 15px; font-weight: 500; }
+  .sub { font-size: 15px; color: #5a6e69; margin-bottom: 14px; }
+  .compass { width: 40px; height: 40px; border-radius: 50%; border: 1.5px solid; position: relative; cursor: pointer; background: #e6ebe5; transition: box-shadow .2s, color .2s, background .2s; flex: none; }
+  .compass::before { content: ""; position: absolute; left: 50%; top: 2px; width: 2.5px; height: 5px; margin-left: -1.25px; border-radius: 2px; background: currentColor; }
+  .compass svg { position: absolute; inset: 9px; transition: transform .15s; }
+  .pop { position: absolute; right: 0; top: 50px; width: 250px; padding: 14px 16px; border-radius: 16px; background: #fff; box-shadow: 0 8px 30px #0003; font-size: 15px; z-index: 5; display: none; }
+  .card { height: 150px; border-radius: 26px; padding: 18px; color: #fff; margin-bottom: 16px; position: relative; overflow: hidden; }
+  .card small { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; opacity: .85; position: relative; }
+  .card b { display: block; font-size: 32px; font-weight: 600; position: relative; } .card span { position: relative; font-size: 16px; }
+  .tl { position: relative; height: 480px; }
+  .hour { position: absolute; left: 0; font-size: 11px; color: #5a6e69; transform: translateY(-50%); }
+  .line { position: absolute; left: 46px; right: 0; height: 1px; background: #5a6e6938; }
+  .b { position: absolute; left: 46px; right: 0; border-radius: 14px; padding: 0 14px; display: flex; flex-direction: column; justify-content: center; overflow: hidden; }
+  .b b { font-size: 17px; font-weight: 600; position: relative; } .b span { font-size: 15px; font-weight: 500; position: relative; }
+  .b .l { position: absolute; inset: 0; }
+  .o { position: absolute; right: 14px; top: 50%; width: 24px; height: 24px; margin-top: -12px; border-radius: 50%; border: 2px solid currentColor; }
+  .done .o { background: currentColor; }
+  .now { position: absolute; left: 0; width: 43px; text-align: right; font: 600 11px Jost; color: #d9534f; transform: translateY(-50%); white-space: nowrap; }
+  .now i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #d9534f; margin-left: 2px; }
+</style>
+<body>
+<h1>Compass in the header, hour lines, monochrome pattern</h1>
+<p class="lead">A mock of what is being built now. The star pattern here is a simplified stand-in for the app's real ones; colours, layout and behaviour match. Click the compass to see its message.</p>
+<div class="wrap">
+  <div class="phone"><div class="bg" id="bg"></div><div class="island"></div>
+    <div class="scr">
+      <div class="head"><h2>Today</h2><span class="city">Amsterdam</span>
+        <div class="compass" id="compass"><svg viewBox="0 0 22 22"><path d="M11 1 L18.5 20 L11 15.5 L3.5 20 Z" fill="currentColor"/></svg></div>
+        <div class="pop" id="pop"></div></div>
+      <div class="sub">Tuesday 8 December · 2 of 5 prayed</div>
+      <div class="card" id="card"></div>
+      <div class="tl" id="tl"></div>
+    </div>
+  </div>
+  <div class="ctl">
+    <label>Turn the phone <span id="turnOut"></span><input id="turn" type="range" min="-180" max="180" value="-48"></label>
+    <label class="check"><input id="level" type="checkbox" checked> Phone is held level</label>
+    <label>Time of day <span id="timeOut"></span><input id="time" type="range" min="400" max="1400" value="900"></label>
+    <label>Background<select id="back"><option value="plain">Plain</option><option value="pattern" selected>Pattern</option><option value="tinted">Pattern in the prayer's colour</option></select></label>
+    <label>Cards and rows<select id="panes"><option value="solid">Solid</option><option value="glass">Tinted glass</option></select></label>
+    <label>Pattern on the current prayer<select id="rowp"><option value="0">Off</option><option value="0.1" selected>Subtle</option><option value="0.22">Strong</option></select></label>
+  </div>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+const COLORS = { Fajr: '#1f6f9c', Dhuhr: '#dd8a24', Asr: '#14806c', Maghrib: '#8e3f7d', Isha: '#123a4f' };
+const rows = [['Fajr', 391, 517], ['Dhuhr', 753, 851], ['Asr', 851, 987], ['Maghrib', 987, 1107], ['Isha', 1107, 1409]];
+const hm = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(Math.round(m % 60)).padStart(2, '0');
+const y = (m) => 4 + (m - 361) / 60 * 26;
+// One-colour eight-point star tiling.
+function pattern(color, opacity, tile, lineOnly) {
+  const c = tile / 2, r = tile * 0.46, pts = (rot) => [0, 1, 2, 3].map((k) => { const a = rot + k * Math.PI / 2; return `${(c + r * Math.cos(a)).toFixed(1)},${(c + r * Math.sin(a)).toFixed(1)}`; }).join(' ');
+  const inner = tile * 0.2, d = `M0 ${inner} L${inner} 0 M${tile - inner} 0 L${tile} ${inner} M${tile} ${tile - inner} L${tile - inner} ${tile} M${inner} ${tile} L0 ${tile - inner}`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${tile}" height="${tile}"><g fill="${lineOnly ? 'none' : color}" fill-opacity="${opacity * 0.35}" stroke="${color}" stroke-opacity="${Math.min(1, opacity * 1.7)}" stroke-width="1"><polygon points="${pts(0)}"/><polygon points="${pts(Math.PI / 4)}"/><circle cx="${c}" cy="${c}" r="${tile * 0.16}" fill="none"/><path d="${d}" fill="none"/></g></svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+}
+function draw() {
+  const turn = +$('turn').value, level = $('level').checked, now = +$('time').value, glass = $('panes').value === 'glass', back = $('back').value, rowp = +$('rowp').value;
+  const cur = rows.find(([, a, b]) => now >= a && now < b) || rows.find(([, a]) => a > now) || rows[4], color = COLORS[cur[0]];
+  // compass
+  const facing = level && Math.abs(turn) < 6, c = $('compass');
+  c.style.color = !level ? '#5a6e6973' : facing ? '#f2b632' : '#0f6b5c';
+  c.style.background = facing ? '#f2b6322e' : '#e6ebe5';
+  c.style.boxShadow = facing ? '0 0 14px #f2b632' : 'none';
+  c.style.borderWidth = facing ? '2.5px' : '1.5px';
+  c.querySelector('svg').style.transform = `rotate(${level ? turn : 0}deg)`;
+  $('pop').textContent = !level ? 'Hold the phone level, screen up, to find the qibla accurately.' : facing ? 'You are facing the qibla.' : `The arrow points to the qibla: ${Math.abs(turn)}° to your ${turn > 0 ? 'right' : 'left'}.`;
+  $('turnOut').textContent = facing ? 'facing the qibla' : `${Math.abs(turn)}° to the ${turn < 0 ? 'left' : 'right'}`;
+  $('timeOut').textContent = hm(now);
+  // background
+  $('bg').style.background = back === 'plain' ? '#f4f6f1' : `${pattern(back === 'tinted' ? color : '#5a6e69', 0.13, 200, true)}, linear-gradient(${back === 'tinted' ? color + '29' : '#0000'}, ${back === 'tinted' ? color + '29' : '#0000'}), #f4f6f1`;
+  const pane = (tint, a) => glass ? `background:${tint}${Math.round(a * 255).toString(16).padStart(2, '0')};backdrop-filter:blur(14px) saturate(1.4);box-shadow:inset 0 0 0 1px #fff5` : `background:${tint}`;
+  // header card keeps its coloured pattern
+  $('card').style.background = color;
+  $('card').innerHTML = `<div class="l" style="position:absolute;inset:0;background:${pattern('#ffffff', 0.3, 84)};-webkit-mask:linear-gradient(90deg,#0000 5%,#000)"></div><small>Now</small><b>${cur[0]}</b><span>${now < cur[1] ? 'starts ' + hm(cur[1]) : 'until ' + hm(cur[2])}</span>`;
+  // timeline
+  let h = '';
+  for (let hr = 7; hr <= 23; hr++) h += `<div class="line" style="top:${y(hr * 60)}px"></div>`;
+  for (let hr = 9; hr <= 21; hr += 3) if (Math.abs(y(hr * 60) - y(now)) > 13) h += `<div class="hour" style="top:${y(hr * 60)}px">${hr}:00</div>`;
+  for (const [name, a, b] of rows) {
+    const cls = now >= b ? 'done' : now >= a ? 'open' : 'idle', ht = Math.max(48, y(b) - y(a) - 4);
+    const tint = cls === 'done' ? '#d5e8f5' : cls === 'open' ? COLORS[name] : '#e6ebe5', ink = cls === 'done' ? '#1f6fa8' : cls === 'open' ? '#fff' : '#2c4540';
+    const layers = cls === 'open' ? `<div class="l" style="background:${pattern('#ffffff', rowp, 68)};opacity:${rowp ? 1 : 0}"></div><div class="l" style="background:#ffffff24"></div><div class="l" style="background:#0000006b;bottom:auto;height:${(now - a) / (b - a) * ht}px"></div>` : '';
+    h += `<div class="b ${cls}" style="top:${y(a)}px;height:${ht}px;color:${ink};${pane(tint, cls === 'open' ? 0.8 : 0.5)}">${layers}<b>${name}</b><span>${hm(a)} – ${hm(b)}</span><i class="o"></i></div>`;
+  }
+  h += `<div class="now" style="top:${y(now)}px">${hm(now)}<i></i></div>`;
+  $('tl').innerHTML = h;
+}
+document.querySelectorAll('input,select').forEach((e) => (e.oninput = draw));
+$('compass').onclick = () => { const p = $('pop'); p.style.display = p.style.display === 'block' ? 'none' : 'block'; };
+document.fonts.ready.then(draw); draw();
+</script>
+</body>
+</html>
