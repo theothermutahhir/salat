@@ -273,6 +273,13 @@ struct CircleSheet: View {
                                 }
                             }
                             Button(circle.owned ? "Delete circle" : "Leave circle", role: .destructive) { leaving = circle }
+                                .confirmationDialog(circle.owned ? "Delete this circle for everyone?" : "Leave this circle?",
+                                                    isPresented: Binding(get: { leaving?.id == circle.id }, set: { if !$0 { leaving = nil } }),
+                                                    titleVisibility: .visible) {
+                                    Button(circle.owned ? "Delete circle" : "Leave circle", role: .destructive) {
+                                        Task { await circles.leave(circle) }
+                                    }
+                                }
                         }
                     }
                     Section("New circle") {
@@ -301,13 +308,6 @@ struct CircleSheet: View {
                         dismiss()
                     }
                     .fontWeight(.semibold)
-                }
-            }
-            .confirmationDialog(leaving?.owned == true ? "Delete this circle for everyone?" : "Leave this circle?",
-                                isPresented: Binding(get: { leaving != nil }, set: { if !$0 { leaving = nil } }),
-                                titleVisibility: .visible) {
-                Button(leaving?.owned == true ? "Delete circle" : "Leave circle", role: .destructive) {
-                    if let circle = leaving { Task { await circles.leave(circle) } }
                 }
             }
             .task {

@@ -110,12 +110,6 @@ struct DayTimeline: View {
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
         .frame(height: layout.height, alignment: .top)
-        .confirmationDialog(asking.map { "\($0.prayer.name) has passed" } ?? "",
-                            isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } }),
-                            titleVisibility: .visible) {
-            Button("I prayed it on time") { if let asking { set(asking, .prayed) } }
-            Button("I made it up later") { if let asking { set(asking, .madeUp) } }
-        }
     }
 
     private struct HourMark: Identifiable {
@@ -184,6 +178,13 @@ struct DayTimeline: View {
             .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
         .buttonStyle(.plain)
+        // Attached to the row itself, so the question appears beside the prayer it is about.
+        .confirmationDialog("\(window.prayer.name) has passed",
+                            isPresented: Binding(get: { asking?.prayer == window.prayer }, set: { if !$0 { asking = nil } }),
+                            titleVisibility: .visible) {
+            Button("I prayed it on time") { set(window, .prayed) }
+            Button("I made it up later") { set(window, .madeUp) }
+        }
         // Not .disabled, which would grey the row out further.
         .allowsHitTesting(!upcoming || done)
         .contextMenu {
