@@ -12,102 +12,83 @@ enum Qibla {
     }
 }
 
-/// A marker that runs around the edge of the screen, like a scroll bar, and
-/// points to the qibla. Turn until it sits at the top and you are facing it.
+/// Points to the qibla from the edges of the screen.
 ///
-/// It hugs the very edge of the display. A Dynamic Island floats a little
-/// below that edge, so the marker passes above it. A notch is cut into the
-/// edge itself, so on those phones the top of the track drops below the notch.
+/// When the qibla is roughly ahead, a marker slides along the top edge like a
+/// scroll bar; centred means you are facing it. When it is off to a side or
+/// behind you, that edge lights up instead, to say which way to turn.
+///
+/// The top marker hugs the very edge of the display. A Dynamic Island floats
+/// a little below that edge, so the marker passes above it. A notch is cut
+/// into the edge itself, so on those phones the marker sits below the notch.
 struct QiblaEdge: View {
     /// Degrees clockwise from the top of the device to the qibla.
     let turn: Double
 
     private let thickness: CGFloat = 5
-    /// How much of the edge the marker covers.
-    private let length = 0.07
+    /// The marker slides along the top while the qibla is within this many degrees of ahead.
+    private let ahead = 50.0
+
+    /// The turn as -180...180: negative is to the left.
+    private var signed: Double {
+        let normal = (turn.truncatingRemainder(dividingBy: 360) + 360).truncatingRemainder(dividingBy: 360)
+        return normal > 180 ? normal - 360 : normal
+    }
 
     var body: some View {
+        let signed = self.signed
+        let facing = abs(signed) < 6
         GeometryReader { proxy in
             let insets = proxy.safeAreaInsets
-            let size = CGSize(width: proxy.size.width + insets.leading + insets.trailing,
-                              height: proxy.size.height + insets.top + insets.bottom)
+            let width = proxy.size.width + insets.leading + insets.trailing
+            let height = proxy.size.height + insets.top + insets.bottom
             // Phones with rounded displays have a home indicator; older ones are square.
             let rounded = insets.bottom > 0
             // The island leaves a taller status bar than a notch does.
             let notch = rounded && insets.top < 51
-            let top = notch ? insets.top : 0
-            let track = Track(rect: CGRect(x: 0, y: top, width: size.width, height: size.height - top)
-                                .insetBy(dx: thickness / 2 + 2, dy: thickness / 2 + 2),
-                              radius: rounded ? (notch ? 24 : 50) : 0)
-            let normal = (turn.truncatingRemainder(dividingBy: 360) + 360).truncatingRemainder(dividingBy: 360)
-            let off = min(normal, 360 - normal)
-            let facing = off < 6
-            let place = track.fraction(forDegrees: normal)
-            ZStack {
-                ForEach([-1.0, 0, 1], id: \.self) { wrap in
-                    track.path
-                        .trim(from: place - length / 2 + wrap, to: place + length / 2 + wrap)
-                        .stroke(facing ? Theme.sun : Theme.sun.opacity(0.85),
-                                style: StrokeStyle(lineWidth: facing ? thickness + 2 : thickness, lineCap: .round))
+            let corner: CGFloat = rounded ? 56 : 8
+            let top = (notch ? insets.top : 0) + thickness / 2 + 2
+            ZStack(alignment: .topLeading) {
+                if abs(signed) <= ahead {
+                    // Slides between the corners, never into them.
+                    let span = width - 2 * corner - 64
+                    Capsule()
+                        .fill(Theme.sun)
+                        .frame(width: 64, height: facing ? thickness + 2 : thickness)
+                        .shadow(color: Theme.sun.opacity(facing ? 0.9 : 0), radius: 8)
+                        .position(x: width / 2 + span / 2 * signed / ahead, y: top)
+                        .animation(.easeOut(duration: 0.15), value: signed)
+                } else if abs(signed) >= 180 - ahead {
+                    glow(.bottom).frame(width: width * 0.5, height: 26).position(x: width / 2, y: height - 13)
+                } else if signed < 0 {
+                    glow(.leading).frame(width: 26, height: height * 0.4).position(x: 13, y: height / 2)
+                } else {
+                    glow(.trailing).frame(width: 26, height: height * 0.4).position(x: width - 13, y: height / 2)
                 }
             }
-            .shadow(color: Theme.sun.opacity(facing ? 0.9 : 0), radius: 8)
-            .frame(width: size.width, height: size.height)
+            .frame(width: width, height: height, alignment: .topLeading)
             .offset(x: -insets.leading, y: -insets.top)
-            .animation(.easeOut(duration: 0.15), value: place)
-            .sensoryFeedback(.impact(weight: .light), trigger: facing) { _, now in now }
         }
         .ignoresSafeArea()
         .allowsHitTesting(false)
+        .sensoryFeedback(.impact(weight: .light), trigger: facing) { _, now in now }
         .accessibilityElement()
         .accessibilityLabel("Qibla")
-        .accessibilityValue(description)
+        .accessibilityValue(facing ? "Straight ahead"
+                            : signed > 0 ? "\(Int(signed)) degrees to your right" : "\(Int(-signed)) degrees to your left")
     }
 
-    private var description: String {
-        let normal = (turn.truncatingRemainder(dividingBy: 360) + 360).truncatingRemainder(dividingBy: 360)
-        if min(normal, 360 - normal) < 6 { return "Straight ahead" }
-        return normal < 180 ? "\(Int(normal)) degrees to your right" : "\(Int(360 - normal)) degrees to your left"
-    }
-
-    /// A rounded rectangle walked clockwise from the middle of its top edge.
-    struct Track {
-        let rect: CGRect
-        let radius: CGFloat
-
-        var path: Path {
-            let r = min(radius, min(rect.width, rect.height) / 2)
-            var path = Path()
-            path.move(to: CGPoint(x: rect.midX, y: rect.minY))
-            path.addLine(to: CGPoint(x: rect.maxX - r, y: rect.minY))
-            path.addArc(center: CGPoint(x: rect.maxX - r, y: rect.minY + r), radius: r, startAngle: .degrees(-90), endAngle: .degrees(0), clockwise: false)
-            path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY - r))
-            path.addArc(center: CGPoint(x: rect.maxX - r, y: rect.maxY - r), radius: r, startAngle: .degrees(0), endAngle: .degrees(90), clockwise: false)
-            path.addLine(to: CGPoint(x: rect.minX + r, y: rect.maxY))
-            path.addArc(center: CGPoint(x: rect.minX + r, y: rect.maxY - r), radius: r, startAngle: .degrees(90), endAngle: .degrees(180), clockwise: false)
-            path.addLine(to: CGPoint(x: rect.minX, y: rect.minY + r))
-            path.addArc(center: CGPoint(x: rect.minX + r, y: rect.minY + r), radius: r, startAngle: .degrees(180), endAngle: .degrees(270), clockwise: false)
-            path.closeSubpath()
-            return path
+    /// A soft light along one edge, brightest at the edge itself.
+    private func glow(_ edge: Edge) -> some View {
+        let point: UnitPoint = switch edge {
+        case .leading: .leading
+        case .trailing: .trailing
+        case .bottom: .bottom
+        case .top: .top
         }
-
-        /// How far along the track, from 0 to 1, the point lies where a line
-        /// from the centre at this angle (clockwise from up) meets the edge.
-        func fraction(forDegrees degrees: Double) -> Double {
-            let angle = degrees * .pi / 180
-            let dx = sin(angle), dy = -cos(angle)
-            let halfW = rect.width / 2, halfH = rect.height / 2
-            // Where the ray leaves the rectangle, measured from its centre.
-            let scale = min(dx == 0 ? .infinity : halfW / abs(dx), dy == 0 ? .infinity : halfH / abs(dy))
-            let x = dx * scale, y = dy * scale
-            // Distance walked clockwise from the top middle to that point, corners taken as square.
-            let walked: Double
-            if abs(y + halfH) < 0.001, x >= 0 { walked = x }                                   // top, right half
-            else if abs(x - halfW) < 0.001 { walked = halfW + (y + halfH) }                    // right side
-            else if abs(y - halfH) < 0.001 { walked = halfW + rect.height + (halfW - x) }      // bottom
-            else if abs(x + halfW) < 0.001 { walked = halfW + rect.height + rect.width + (halfH - y) } // left side
-            else { walked = halfW + 2 * rect.height + rect.width + (x + halfW) }               // top, left half
-            return walked / (2 * (rect.width + rect.height))
-        }
+        return Ellipse()
+            .fill(RadialGradient(colors: [Theme.sun.opacity(0.95), Theme.sun.opacity(0)], center: point,
+                                 startRadius: 0, endRadius: edge == .bottom ? 130 : 150))
+            .blur(radius: 2)
     }
 }

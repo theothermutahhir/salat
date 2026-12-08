@@ -20,7 +20,7 @@ struct SalatApp: App {
                 .environment(\.font, Theme.font(.body))
                 .task { await refresh() }
                 .overlay {
-                    if let city = state.preferences.city, let heading = location.heading {
+                    if let city = state.preferences.city, let heading = location.heading, location.flat {
                         QiblaEdge(turn: Qibla.bearing(from: city) - heading)
                     }
                 }

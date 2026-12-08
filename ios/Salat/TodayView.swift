@@ -227,9 +227,11 @@ struct NowCard: View {
     let toggle: (Slot) -> Void
 
     var body: some View {
-        let subject = moment.current ?? moment.next
+        // Once the open prayer is marked, the card looks ahead to the next one.
+        let prayed = moment.current.flatMap { isDone($0) && moment.next != nil ? $0 : nil }
+        let subject = prayed == nil ? (moment.current ?? moment.next) : moment.next
         VStack(alignment: .leading, spacing: 8) {
-            if let slot = moment.current, let start = slot.window.start, let end = slot.window.end {
+            if prayed == nil, let slot = moment.current, let start = slot.window.start, let end = slot.window.end {
                 let done = isDone(slot)
                 eyebrow(paused ? "Now · paused" : slot.day < moment.day ? "Now · from last night" : "Now")
                 Text(slot.window.prayer.name).font(Theme.font(.largeTitle, weight: .semibold))
@@ -258,9 +260,15 @@ struct NowCard: View {
             } else if let slot = moment.next, let start = slot.window.start {
                 eyebrow("Next")
                 Text(slot.window.prayer.name).font(Theme.font(.largeTitle, weight: .semibold))
-                Text("at \(Clock.time(start, in: zone)) · in \(Clock.remaining(from: now, to: start))")
+                Text("in \(Clock.remaining(from: now, to: start)) · at \(Clock.time(start, in: zone))")
                     .font(Theme.font(.headline, weight: .medium))
                     .monospacedDigit()
+                if let prayed {
+                    Label("\(prayed.window.prayer.name) prayed", systemImage: "checkmark.circle.fill")
+                        .font(Theme.font(.subheadline, weight: .medium))
+                        .opacity(0.9)
+                        .padding(.top, 4)
+                }
             } else {
                 Text("No prayer times for this calculation today.").font(Theme.font(.headline, weight: .semibold))
             }

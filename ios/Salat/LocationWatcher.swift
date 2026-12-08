@@ -1,4 +1,5 @@
 import CoreLocation
+import CoreMotion
 
 /// Notices when the device is far from the city the prayer times are for.
 /// The position is used on the device and not stored or sent anywhere.
@@ -24,14 +25,32 @@ final class LocationWatcher: NSObject, ObservableObject, CLLocationManagerDelega
     /// Which way the top of the device points, in degrees clockwise from north. Nil without a compass.
     @Published private(set) var heading: Double?
 
+    /// True while the device is held closer to flat than to upright. A compass
+    /// heading only means "the way the top points" when it is.
+    @Published private(set) var flat = true
+
+    private let motion = CMMotionManager()
+
     /// The compass needs no permission. With location allowed it reports true north, otherwise magnetic.
     func watchHeading(_ on: Bool) {
         guard CLLocationManager.headingAvailable() else { return }
         if on {
             manager.headingFilter = 1
             manager.startUpdatingHeading()
+            if motion.isDeviceMotionAvailable, !motion.isDeviceMotionActive {
+                motion.deviceMotionUpdateInterval = 0.2
+                motion.startDeviceMotionUpdates(to: .main) { [weak self] data, _ in
+                    guard let gravity = data?.gravity else { return }
+                    // Gravity along the screen's normal: 1 lying flat, 0 upright. 45 degrees is about 0.7.
+                    let flat = abs(gravity.z) > 0.707
+                    MainActor.assumeIsolated {
+                        if self?.flat != flat { self?.flat = flat }
+                    }
+                }
+            }
         } else {
             manager.stopUpdatingHeading()
+            motion.stopDeviceMotionUpdates()
             heading = nil
         }
     }
