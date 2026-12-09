@@ -69,7 +69,7 @@ struct TodayWidgetView: View {
                 }
             }
         } else {
-            Text("Open Salat to choose a city.")
+            Text("Open Simply Salah to choose a city.")
                 .font(Theme.font(.footnote))
                 .foregroundStyle(.white.opacity(0.75))
         }

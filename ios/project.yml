@@ -53,7 +53,7 @@ targets:
     info:
       path: Salat/Info.plist
       properties:
-        CFBundleDisplayName: Salat
+        CFBundleDisplayName: Simply Salah
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
@@ -64,7 +64,7 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         CKSharingSupported: true
         UIAppFonts: [Jost-Regular.ttf, Jost-Medium.ttf, Jost-SemiBold.ttf]
-        NSLocationWhenInUseUsageDescription: Salat checks whether you are still in the city your prayer times are for. Your location stays on this device.
+        NSLocationWhenInUseUsageDescription: Simply Salah checks whether you are still in the city your prayer times are for. Your location stays on this device.
         SalatAppGroup: group.$(SALAT_BUNDLE_ID)
         SalatCloudContainer: iCloud.$(SALAT_BUNDLE_ID)
   SalatWidget:
@@ -83,7 +83,7 @@ targets:
     info:
       path: Widget/Info.plist
       properties:
-        CFBundleDisplayName: Salat
+        CFBundleDisplayName: Simply Salah
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         SalatAppGroup: group.$(SALAT_BUNDLE_ID)
@@ -106,7 +106,7 @@ targets:
     info:
       path: Watch/Info.plist
       properties:
-        CFBundleDisplayName: Salat
+        CFBundleDisplayName: Simply Salah
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UIAppFonts: [Jost-Regular.ttf, Jost-Medium.ttf, Jost-SemiBold.ttf]

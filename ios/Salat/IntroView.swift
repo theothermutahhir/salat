@@ -24,7 +24,7 @@ struct IntroView: View {
                 }
                 .tag(0)
                 step(prayer: .dhuhr, title: "Simple on purpose",
-                     text: "Everything is in front of you. Have you prayed Asr? It's right there. The qibla finder is always at the top right. No ads and no sign-up: just an app I use myself and share, to help others be more consistent with their salat.") {
+                     text: "Everything is in front of you. Have you prayed Asr? It's right there. The qibla finder is always at the top right. No ads and no sign-up: just an app I use myself and share, to help others be more consistent with their salah.") {
                     nowSample
                 }
                 .tag(1)
@@ -34,7 +34,7 @@ struct IntroView: View {
                 }
                 .tag(2)
                 step(prayer: .isha, title: "Where are you?",
-                     text: "Prayer times depend on where you are. With your location, Salat sets your city for you and warns you when you travel somewhere the times are different. Your location stays on this device.") {
+                     text: "Prayer times depend on where you are. With your location, Simply Salah sets your city for you and warns you when you travel somewhere the times are different. Your location stays on this device.") {
                     Image(systemName: "location.circle.fill").font(.system(size: 84)).foregroundStyle(Theme.sun)
                 }
                 .tag(last)
@@ -62,7 +62,7 @@ struct IntroView: View {
                     Button("Choose a city instead") { picksCity = true }
                         .font(Theme.font(.subheadline, weight: .medium))
                     Text(asked && location.access == .refused
-                         ? "Location is off for Salat. Choose your city by hand; you can turn location on later in iOS Settings."
+                         ? "Location is off for Simply Salah. Choose your city by hand; you can turn location on later in iOS Settings."
                          : "Everything works without location. You pick your city yourself, and change it yourself when you travel.")
                         .font(Theme.font(.footnote))
                         .foregroundStyle(Theme.muted)

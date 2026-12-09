@@ -21,7 +21,7 @@ struct WatchTodayView: View {
             if let schedule = state.schedule, let moment = Moment(now: context.date, schedule: schedule) {
                 list(moment, now: context.date, zone: schedule.timeZone)
             } else {
-                Text("Open Salat on your iPhone to load prayer times.")
+                Text("Open Simply Salah on your iPhone to load prayer times.")
                     .multilineTextAlignment(.center)
                     .foregroundStyle(.secondary)
                     .padding()

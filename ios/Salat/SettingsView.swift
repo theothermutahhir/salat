@@ -121,7 +121,7 @@ struct SettingsView: View {
     private var reminderStatus: String {
         switch status {
         case .off, .permissionRequired: "Allow notifications when you save to get prayer reminders."
-        case .denied: "Allow notifications for Salat in iOS Settings."
+        case .denied: "Allow notifications for Simply Salah in iOS Settings."
         case .noTimes: "No upcoming reminders are available for this calculation."
         case .scheduled(let last):
             "Scheduled through \(last.formatted(.dateTime.month(.abbreviated).day())). Open the app to refresh."
