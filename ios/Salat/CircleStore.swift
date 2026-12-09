@@ -268,7 +268,7 @@ struct CircleSheet: View {
                                 Text("Your progress could not be sent. \(problem)").font(.footnote).foregroundStyle(.secondary)
                             }
                             if let url = circle.url {
-                                ShareLink(item: url, message: Text("Join my prayer circle in Simply Salah")) {
+                                ShareLink(item: url, message: Text("Join my prayer circle in Salah for the Distracted")) {
                                     Label("Invite with a link", systemImage: "person.badge.plus")
                                 }
                             }

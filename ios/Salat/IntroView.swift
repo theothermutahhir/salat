@@ -34,7 +34,7 @@ struct IntroView: View {
                 }
                 .tag(2)
                 step(prayer: .isha, title: "Where are you?",
-                     text: "Prayer times depend on where you are. With your location, Simply Salah sets your city for you and warns you when you travel somewhere the times are different. Your location stays on this device.") {
+                     text: "Prayer times depend on where you are. With your location, the app sets your city for you and warns you when you travel somewhere the times are different. Your location stays on this device.") {
                     Image(systemName: "location.circle.fill").font(.system(size: 84)).foregroundStyle(Theme.sun)
                 }
                 .tag(last)
@@ -62,7 +62,7 @@ struct IntroView: View {
                     Button("Choose a city instead") { picksCity = true }
                         .font(Theme.font(.subheadline, weight: .medium))
                     Text(asked && location.access == .refused
-                         ? "Location is off for Simply Salah. Choose your city by hand; you can turn location on later in iOS Settings."
+                         ? "Location is off for this app. Choose your city by hand; you can turn location on later in iOS Settings."
                          : "Everything works without location. You pick your city yourself, and change it yourself when you travel.")
                         .font(Theme.font(.footnote))
                         .foregroundStyle(Theme.muted)

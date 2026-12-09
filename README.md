@@ -1,4 +1,4 @@
-# Simply Salah
+# Salah for the Distracted
 
 A prayer tracker for iPhone, iPad and Apple Watch, built for people who lose track of time. The day is drawn to scale: each prayer window is as tall as it is long, and a marker shows the present, so you can see how much room is left. One card says which prayer is open, how long remains, and has one button to mark it done.
 
