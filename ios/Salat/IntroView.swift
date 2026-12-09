@@ -1,47 +1,38 @@
 import SwiftUI
 
-/// Shown on first launch: what the parts of the app are, then where the
-/// person is, which the prayer times depend on.
+/// Shown on first launch: three short pages on why the app exists and what
+/// it does, then where the person is, which the prayer times depend on.
 struct IntroView: View {
     @EnvironmentObject private var location: LocationWatcher
     /// Screenshots can open on a given page.
     @State private var page = Int(ProcessInfo.processInfo.environment["SALAT_INTRO_PAGE"] ?? "") ?? 0
     @State private var asked = false
     @State private var picksCity = false
-    /// Called with the chosen city, or nil when one was already set.
+    @State private var reminds = true
     let hasCity: Bool
-    let finish: (City?) -> Void
+    /// Called with the chosen city, or nil when one was already set, and whether to remind before a prayer ends.
+    let finish: (City?, Bool) -> Void
 
-    private let last = 5
+    private let last = 3
 
     var body: some View {
         VStack(spacing: 0) {
             TabView(selection: $page) {
-                step(prayer: .fajr, title: "Salat with ADHD",
-                     text: "Prayer times you can see, and one clear thing to do right now.") {
-                    Image(systemName: "sun.horizon.fill").font(.system(size: 84)).foregroundStyle(Theme.sun)
+                step(prayer: .asr, title: "Why I built this",
+                     text: "I get distracted easily. A notification when a prayer starts is easy to ignore: I'll get to it in five minutes, and before I know it the next prayer is here. I wanted to be reminded before I ran out of time, so I built this app. I also wanted to be more consistent, so I added streaks and ways to make up the prayers I couldn't pray on time.") {
+                    reminderSample
                 }
                 .tag(0)
-                step(prayer: .asr, title: "Now, and how long is left",
-                     text: "The card at the top shows the prayer that is open, the time remaining, and one button to mark it prayed. Below it the day is drawn to scale, so a long window looks long and a short one looks short.") {
+                step(prayer: .dhuhr, title: "Simple on purpose",
+                     text: "Everything is in front of you. Have you prayed Asr? It's right there. The qibla finder is always at the top right. No ads and no sign-up: just an app I use myself and share, to help others be more consistent with their salat.") {
                     nowSample
                 }
                 .tag(1)
-                step(prayer: .dhuhr, title: "Consistency that forgives",
-                     text: "Each prayer is a tile. A day with all five turns into stars. A missed prayer is kept so you can make it up later (qaza), or clear it if you prayed without logging. If you cannot pray for a few days, pause: nothing counts as missed.") {
-                    tilesSample
-                }
-                .tag(2)
-                step(prayer: .maghrib, title: "Together",
-                     text: "Start a circle with family or friends and send them the link. You see each other's five prayers for the day and how many each of you has prayed in a row.") {
+                step(prayer: .maghrib, title: "Build the habit together",
+                     text: "Sharing with friends helps you stay accountable, so I built circles. Share with your loved ones, keep each other accountable, and pray together.") {
                     circleSample
                 }
-                .tag(3)
-                step(prayer: .fajr, title: "Qibla compass",
-                     text: "A small compass beside your city points to the qibla while the phone is held level. It turns gold when you are facing it.") {
-                    Image(systemName: "location.north.line.fill").font(.system(size: 84)).foregroundStyle(Theme.sun)
-                }
-                .tag(4)
+                .tag(2)
                 step(prayer: .isha, title: "Where are you?",
                      text: "Prayer times depend on where you are. With your location, Salat sets your city for you and warns you when you travel somewhere the times are different. Your location stays on this device.") {
                     Image(systemName: "location.circle.fill").font(.system(size: 84)).foregroundStyle(Theme.sun)
@@ -57,8 +48,12 @@ struct IntroView: View {
                     Button("Skip") { withAnimation { page = last } }
                         .font(Theme.font(.subheadline))
                 } else if hasCity {
-                    primary("Done") { finish(nil) }
+                    primary("Done") { finish(nil, false) }
                 } else {
+                    Toggle("Remind me 20 minutes before a prayer ends", isOn: $reminds)
+                        .font(Theme.font(.subheadline, weight: .medium))
+                        .tint(Theme.primary)
+                        .padding(.bottom, 4)
                     primary(location.locating ? "Finding your city…" : "Use my location") {
                         asked = true
                         location.ask()
@@ -81,10 +76,10 @@ struct IntroView: View {
         .background(Theme.paper)
         .foregroundStyle(Theme.ink)
         .onChange(of: location.here) { _, city in
-            if asked, !hasCity, let city { finish(city) }
+            if asked, !hasCity, let city { finish(city, reminds) }
         }
         .sheet(isPresented: $picksCity) {
-            CityPicker(here: location.here) { finish($0) }.tint(Theme.primary)
+            CityPicker(here: location.here) { finish($0, reminds) }.tint(Theme.primary)
         }
         .interactiveDismissDisabled()
     }
@@ -97,12 +92,13 @@ struct IntroView: View {
                 art()
             }
             .frame(maxWidth: .infinity)
-            .frame(height: 300)
+            .frame(height: 240)
             .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
             .padding(16)
             VStack(spacing: 10) {
                 Text(title).font(Theme.font(.title, weight: .semibold)).multilineTextAlignment(.center)
                 Text(text).font(Theme.font(.body)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
+                    .minimumScaleFactor(0.8)
             }
             .padding(.horizontal, 28)
             Spacer(minLength: 44)
@@ -141,28 +137,19 @@ struct IntroView: View {
         .accessibilityHidden(true)
     }
 
-    /// A week of tiles: two complete days as stars, one missed, one made up.
-    private var tilesSample: some View {
-        Canvas { context, size in
-            let tile = size.width / 7
-            for day in 0..<7 {
-                for prayer in 0..<5 {
-                    let box = CGRect(x: CGFloat(day) * tile, y: CGFloat(prayer) * tile, width: tile, height: tile).insetBy(dx: 3, dy: 3)
-                    let center = CGPoint(x: box.midX, y: box.midY)
-                    if day == 2 || day == 5 {
-                        context.fill(StarGeometry.star(center: center, apothem: tile / 2 - 1, sides: 8, rotation: .pi / 8, angle: 62 * .pi / 180),
-                                     with: .color(.white))
-                    } else if day == 3, prayer == 1 {
-                        context.stroke(Path(roundedRect: box, cornerRadius: 6), with: .color(.white), lineWidth: 2)
-                    } else {
-                        context.fill(Path(roundedRect: box, cornerRadius: 6), with: .color(day == 1 && prayer == 3 ? Theme.sun : .white.opacity(0.85)))
-                    }
-                }
+    /// A reminder as it arrives: before the time runs out, not when it starts.
+    private var reminderSample: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "bell.badge.fill").font(.system(size: 24)).foregroundStyle(Theme.sun)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Asr ends in 20 minutes").font(Theme.font(.headline, weight: .semibold))
+                Text("You still have time.").font(Theme.font(.subheadline)).opacity(0.85)
             }
         }
-        .frame(width: 238, height: 170)
-        .padding(16)
-        .background(.black.opacity(0.22), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .foregroundStyle(.white)
+        .padding(18)
+        .frame(width: 290, alignment: .leading)
+        .background(.black.opacity(0.28), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .accessibilityHidden(true)
     }
 

@@ -68,7 +68,7 @@ jobs:
           }
           if [ "$SCREENS" = intro ]; then
             # Every page of the introduction, for review.
-            for page in 0 1 2 3 4 5; do shoot "iPhone 17 Pro Max" "intro-$((page + 1))" light intro "$page"; done
+            for page in 0 1 2 3; do shoot "iPhone 17 Pro Max" "intro-$((page + 1))" light intro "$page"; done
             exit 0
           fi
           # App Store sizes: the 6.9 inch iPhone and the 13 inch iPad.
