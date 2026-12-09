@@ -4,7 +4,8 @@ import SwiftUI
 /// person is, which the prayer times depend on.
 struct IntroView: View {
     @EnvironmentObject private var location: LocationWatcher
-    @State private var page = 0
+    /// Screenshots can open on a given page.
+    @State private var page = Int(ProcessInfo.processInfo.environment["SALAT_INTRO_PAGE"] ?? "") ?? 0
     @State private var asked = false
     @State private var picksCity = false
     /// Called with the chosen city, or nil when one was already set.

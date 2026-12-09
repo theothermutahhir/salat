@@ -67,7 +67,7 @@ struct TodayView: View {
         }
         .fullScreenCover(isPresented: Binding(get: { Self.demo == nil ? !introSeen : Self.demo == "intro" },
                                               set: { if !$0 { introSeen = true } })) {
-            IntroView(hasCity: state.preferences.city != nil) { city in
+            IntroView(hasCity: state.preferences.city != nil && Self.demo != "intro") { city in
                 if let city {
                     var updated = state.preferences
                     updated.city = city

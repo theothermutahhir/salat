@@ -2,6 +2,12 @@ name: iOS simulator preview
 
 on:
   workflow_dispatch:
+    inputs:
+      screens:
+        description: Which screens to capture
+        type: choice
+        options: [store, intro]
+        default: store
 
 permissions:
   contents: read
@@ -34,9 +40,11 @@ jobs:
             "$RUNNER_TEMP/salat-preview/Salat.app.zip"
 
       - name: Launch Salat and capture the screens
+        env:
+          SCREENS: ${{ inputs.screens }}
         run: |
           app="$RUNNER_TEMP/salat-build/Build/Products/Debug-iphonesimulator/Salat.app"
-          shoot() { # device name prefix, output name, appearance, screen
+          shoot() { # device name prefix, output name, appearance, screen, introduction page
             device="$(xcrun simctl list devices available --json | python3 -c '
           import json, sys
           prefix = sys.argv[1]
@@ -54,10 +62,15 @@ jobs:
             xcrun simctl ui "$device" appearance "$3"
             xcrun simctl status_bar "$device" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --batteryState charged --batteryLevel 100
             xcrun simctl install "$device" "$app"
-            SIMCTL_CHILD_SALAT_DEMO="${4:-today}" xcrun simctl launch --terminate-running-process "$device" dev.salat.app
+            SIMCTL_CHILD_SALAT_DEMO="${4:-today}" SIMCTL_CHILD_SALAT_INTRO_PAGE="${5:-0}" xcrun simctl launch --terminate-running-process "$device" dev.salat.app
             sleep 6
             xcrun simctl io "$device" screenshot "$RUNNER_TEMP/salat-preview/$2.png"
           }
+          if [ "$SCREENS" = intro ]; then
+            # Every page of the introduction, for review.
+            for page in 0 1 2 3 4 5; do shoot "iPhone 17 Pro Max" "intro-$((page + 1))" light intro "$page"; done
+            exit 0
+          fi
           # App Store sizes: the 6.9 inch iPhone and the 13 inch iPad.
           shoot "iPhone 17 Pro Max" iphone-1-today light today
           shoot "iPhone 17 Pro Max" iphone-2-missed light missed
