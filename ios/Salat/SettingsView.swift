@@ -8,6 +8,7 @@ struct SettingsView: View {
     @State private var draft: Preferences
     @State private var name: String
     @State private var selectsCity = false
+    @AppStorage("introSeen") private var introSeen = true
     @AppStorage(QiblaStyle.key) private var qibla = QiblaStyle.edge.rawValue
     let status: NotificationScheduler.Status
     let here: City?
@@ -75,6 +76,12 @@ struct SettingsView: View {
                 Section("Qibla") {
                     Toggle("Show the qibla compass", isOn: Binding(get: { qibla != QiblaStyle.off.rawValue },
                                                                   set: { qibla = ($0 ? QiblaStyle.edge : .off).rawValue }))
+                }
+                Section {
+                    Button("Show the introduction again") {
+                        introSeen = false
+                        dismiss()
+                    }
                 }
                 Section {
                     TextField("Your name", text: $name).textContentType(.givenName)

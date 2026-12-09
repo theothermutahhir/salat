@@ -67,16 +67,15 @@ struct TodayView: View {
         }
         .fullScreenCover(isPresented: Binding(get: { Self.demo == nil ? !introSeen : Self.demo == "intro" },
                                               set: { if !$0 { introSeen = true } })) {
-            IntroView(hasCity: state.preferences.city != nil && Self.demo != "intro") { city, reminds in
-                if let city {
-                    var updated = state.preferences
-                    updated.city = city
-                    if reminds {
-                        updated.ends = true
-                        updated.endLead = 20
-                    }
-                    save(updated)
+            IntroView(hasCity: state.preferences.city != nil && Self.demo != "intro", reminding: state.preferences.ends) { city, reminds in
+                var updated = state.preferences
+                if let city { updated.city = city }
+                if reminds, !updated.ends {
+                    updated.ends = true
+                    updated.endLead = 20
                 }
+                // Saving also asks this device for permission to notify, when reminders are wanted.
+                if updated.city != nil { save(updated) }
                 introSeen = true
             }
             .environmentObject(location)
