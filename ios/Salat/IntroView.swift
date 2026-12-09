@@ -8,12 +8,14 @@ struct IntroView: View {
     @State private var page = Int(ProcessInfo.processInfo.environment["SALAT_INTRO_PAGE"] ?? "") ?? 0
     @State private var asked = false
     @State private var picksCity = false
-    @State private var reminds = true
+    @State private var remindsStart = true
+    @State private var remindsEnd = true
     let hasCity: Bool
     /// Start and end reminders are both already switched on in the saved settings.
     var reminding = false
-    /// Called with the chosen city, or nil when one was already set, and whether to remind when a prayer starts and before it ends.
-    let finish: (City?, Bool) -> Void
+    /// Called with the chosen city, or nil when one was already set, and which reminders are wanted:
+    /// when a prayer starts, and before it ends.
+    let finish: (City?, Bool, Bool) -> Void
 
     private let last = 3
 
@@ -58,10 +60,10 @@ struct IntroView: View {
                             asked = true
                             location.ask()
                         }
-                        Button("Not now") { finish(nil, reminds) }
+                        Button("Not now") { finish(nil, remindsStart, remindsEnd) }
                             .font(Theme.font(.subheadline, weight: .medium))
                     } else {
-                        primary("Done") { finish(nil, reminds) }
+                        primary("Done") { finish(nil, remindsStart, remindsEnd) }
                     }
                     Text("Your city is already set. Everything works without location; you change the city yourself when you travel.")
                         .font(Theme.font(.footnote))
@@ -91,29 +93,38 @@ struct IntroView: View {
         .background(Theme.paper)
         .foregroundStyle(Theme.ink)
         .onChange(of: location.here) { _, city in
-            if asked, !hasCity, let city { finish(city, reminds) }
+            if asked, !hasCity, let city { finish(city, remindsStart, remindsEnd) }
         }
         .onChange(of: location.access) { _, access in
             // With a city already set, answering the location question either way finishes.
-            if asked, hasCity, access != .undecided { finish(nil, reminds) }
+            if asked, hasCity, access != .undecided { finish(nil, remindsStart, remindsEnd) }
         }
         .sheet(isPresented: $picksCity) {
-            CityPicker(here: location.here) { finish($0, reminds) }.tint(Theme.primary)
+            CityPicker(here: location.here) { finish($0, remindsStart, remindsEnd) }.tint(Theme.primary)
         }
         .interactiveDismissDisabled()
         // Replayed from Settings on a device that is already set up, the reminder is not switched on unasked.
-        .onAppear { if hasCity, location.access != .undecided { reminds = false } }
+        .onAppear {
+            if hasCity, location.access != .undecided {
+                remindsStart = false
+                remindsEnd = false
+            }
+        }
     }
 
     @ViewBuilder private var reminderSwitch: some View {
         if !reminding { reminderToggle }
     }
 
+    /// Each reminder has its own switch, so someone can have only the one at the start.
     private var reminderToggle: some View {
-        Toggle("Remind me when a prayer starts, and 20 minutes before it ends", isOn: $reminds)
-            .font(Theme.font(.subheadline, weight: .medium))
-            .tint(Theme.primary)
-            .padding(.bottom, 4)
+        VStack(spacing: 6) {
+            Toggle("Remind me when a prayer starts", isOn: $remindsStart)
+            Toggle("Remind me 20 minutes before it ends", isOn: $remindsEnd)
+        }
+        .font(Theme.font(.subheadline, weight: .medium))
+        .tint(Theme.primary)
+        .padding(.bottom, 4)
     }
 
     private func step(prayer: Prayer, title: String, text: String, @ViewBuilder art: () -> some View) -> some View {
