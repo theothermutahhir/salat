@@ -10,9 +10,9 @@ struct IntroView: View {
     @State private var picksCity = false
     @State private var reminds = true
     let hasCity: Bool
-    /// End reminders are already switched on in the saved settings.
+    /// Start and end reminders are both already switched on in the saved settings.
     var reminding = false
-    /// Called with the chosen city, or nil when one was already set, and whether to remind before a prayer ends.
+    /// Called with the chosen city, or nil when one was already set, and whether to remind when a prayer starts and before it ends.
     let finish: (City?, Bool) -> Void
 
     private let last = 3
@@ -110,7 +110,7 @@ struct IntroView: View {
     }
 
     private var reminderToggle: some View {
-        Toggle("Remind me 20 minutes before a prayer ends", isOn: $reminds)
+        Toggle("Remind me when a prayer starts, and 20 minutes before it ends", isOn: $reminds)
             .font(Theme.font(.subheadline, weight: .medium))
             .tint(Theme.primary)
             .padding(.bottom, 4)
