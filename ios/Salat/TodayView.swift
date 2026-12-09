@@ -207,7 +207,7 @@ struct TodayView: View {
             HStack(spacing: 10) {
                 Image(systemName: "moon.stars").font(Theme.font(.subheadline)).frame(width: 22).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(night.end <= now ? "Tahajjud" : open ? "Tahajjud · now" : "Tahajjud tonight").font(Theme.font(.body, weight: .semibold))
+                    Text(open && now < night.end ? "Tahajjud · now" : "Tahajjud").font(Theme.font(.body, weight: .semibold))
                     Text("\(Clock.time(night.start, in: zone)) – \(Clock.time(night.end, in: zone))\(month > 0 ? " · \(month) in the last 30 nights" : "")")
                         .font(Theme.font(.subheadline, weight: .medium))
                         .monospacedDigit()

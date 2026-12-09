@@ -124,15 +124,14 @@ struct Tahajjud: Equatable {
     /// Fajr, when the time for it is over.
     let end: Date
 
-    /// The night that ended at today's Fajr, kept through the day so its tick stays
-    /// visible and can still be changed. From sunset on, it is the coming night.
+    /// Today's tahajjud: the one before today's Fajr. It belongs to this day
+    /// from midnight to midnight, like the five prayers.
     init?(now: Date, schedule: ScheduleCache, night: NightSpan) {
         let today = Clock.civilDay(at: now, in: schedule.timeZone)
-        for day in [today, today + 1] {
+        for day in [today] {
             guard let evening = schedule.windows(on: day - 1), let morning = schedule.windows(on: day),
                   let sunset = evening[Int(Prayer.maghrib.rawValue)].start,
-                  let fajr = morning[Int(Prayer.fajr.rawValue)].start,
-                  let nextSunset = morning[Int(Prayer.maghrib.rawValue)].start, nextSunset > now else { continue }
+                  let fajr = morning[Int(Prayer.fajr.rawValue)].start else { continue }
             let close = night == .toSunrise ? (morning[Int(Prayer.fajr.rawValue)].end ?? fajr) : fajr
             self.day = day
             start = min(sunset.addingTimeInterval(close.timeIntervalSince(sunset) * 2 / 3), fajr)
