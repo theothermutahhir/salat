@@ -2,44 +2,6 @@ import Combine
 import Foundation
 import UserNotifications
 
-final class NotificationPresenter: NSObject, UNUserNotificationCenterDelegate {
-    static let category = "prayer"
-    static let prayed = "prayer.prayed"
-
-    func userNotificationCenter(_ center: UNUserNotificationCenter,
-                                didReceive response: UNNotificationResponse,
-                                withCompletionHandler completionHandler: @escaping () -> Void) {
-        let content = response.notification.request.content
-        guard response.actionIdentifier == Self.prayed, content.categoryIdentifier == Self.category,
-              let day = content.userInfo["day"] as? Int32,
-              let prayer = content.userInfo["prayer"] as? Int32 else {
-            completionHandler()
-            return
-        }
-        Task { @MainActor in
-            defer { completionHandler() }
-            let state = AppDelegate.state
-            guard !state.log.isPaused(day) else { return }
-            if prayer == Self.tahajjud {
-                state.setTahajjud(true, on: day)
-            } else if let value = Prayer(rawValue: prayer) {
-                if !state.log.isDone(value, on: day) {
-                    state.set(.prayed, value, on: day)
-                }
-                await AppDelegate.notifications.updateAfterMark(state)
-            }
-        }
-    }
-
-    static let tahajjud: Int32 = -1
-
-    func userNotificationCenter(_ center: UNUserNotificationCenter,
-                                willPresent notification: UNNotification,
-                                withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
-        completionHandler([.banner, .list, .sound])
-    }
-}
-
 @MainActor
 final class NotificationScheduler: ObservableObject {
     enum Status {
@@ -48,15 +10,14 @@ final class NotificationScheduler: ObservableObject {
 
     @Published private(set) var status = Status.off
     private let center = UNUserNotificationCenter.current()
-    private let presenter = NotificationPresenter()
+    private let presenter: NotificationPresenter
     private var pending: (Preferences, Bool)?
     private var worker: Task<Void, Never>?
 
     init() {
-        center.delegate = presenter
-        let action = UNNotificationAction(identifier: NotificationPresenter.prayed, title: "Prayed", options: [])
-        center.setNotificationCategories([UNNotificationCategory(identifier: NotificationPresenter.category,
-            actions: [action], intentIdentifiers: [], options: [])])
+        presenter = NotificationPresenter(state: AppDelegate.state) { state in
+            await AppDelegate.notifications.updateAfterMark(state)
+        }
     }
 
     func updateAfterMark(_ state: AppState) async {
@@ -67,7 +28,8 @@ final class NotificationScheduler: ObservableObject {
 
     private func reminderContent(day: Int32, prayer: Int32) -> UNMutableNotificationContent {
         let content = UNMutableNotificationContent()
-        content.categoryIdentifier = NotificationPresenter.category
+        content.categoryIdentifier = prayer == NotificationPresenter.tahajjud
+            ? NotificationPresenter.nightCategory : NotificationPresenter.category
         content.userInfo = ["day": day, "prayer": prayer]
         return content
     }

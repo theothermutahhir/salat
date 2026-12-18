@@ -98,7 +98,8 @@ jobs:
             CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="Apple Distribution" DEVELOPMENT_TEAM="$TEAM" \
             SALAT_BUNDLE_ID="$BUNDLE_ID" CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
             SALAT_PROFILE_APP="Salat App Store" SALAT_PROFILE_WIDGET="Salat Widget App Store" \
-            SALAT_PROFILE_WATCH="Salat Watch App Store"
+            SALAT_PROFILE_WATCH="Salat Watch App Store" \
+            SALAT_PROFILE_COMPLICATION="Salat Complication App Store"
 
       - name: Upload to TestFlight
         if: ${{ inputs.upload }}
@@ -117,6 +118,7 @@ jobs:
             <key>provisioningProfiles</key><dict>
               <key>$BUNDLE_ID</key><string>Salat App Store</string>
               <key>$BUNDLE_ID.widget</key><string>Salat Widget App Store</string>
+              <key>$BUNDLE_ID.watchkitapp.complication</key><string>Salat Complication App Store</string>
               <key>$BUNDLE_ID.watchkitapp</key><string>Salat Watch App Store</string>
             </dict>
           </dict></plist>

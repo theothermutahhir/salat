@@ -1,12 +1,18 @@
 import SwiftUI
 
 @main
+@MainActor
 struct SalatWatchApp: App {
-    @StateObject private var state = AppState()
+    private static let state = AppState()
+    private static let presenter = NotificationPresenter(state: state)
+
+    init() {
+        _ = Self.presenter
+    }
 
     var body: some Scene {
         WindowGroup {
-            WatchTodayView().environmentObject(state)
+            WatchTodayView().environmentObject(Self.state)
         }
     }
 }
@@ -15,6 +21,7 @@ struct SalatWatchApp: App {
 /// through iCloud, and marks prayers done the same way.
 struct WatchTodayView: View {
     @EnvironmentObject private var state: AppState
+    @State private var selectedPrayer: Slot.ID?
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
@@ -26,6 +33,30 @@ struct WatchTodayView: View {
                     .foregroundStyle(.secondary)
                     .padding()
             }
+        }
+        .onOpenURL { url in
+            let parts = url.pathComponents
+            guard url.scheme == "salat-watch", url.host == "log", parts.count == 3,
+                  let day = Int32(parts[1]), let raw = Int32(parts[2]), let prayer = Prayer(rawValue: raw),
+                  let schedule = state.schedule,
+                  abs(Int(day) - Int(Clock.civilDay(at: .now, in: schedule.timeZone))) <= 1,
+                  let window = schedule.windows(on: day)?.first(where: { $0.prayer == prayer }),
+                  let start = window.start, start <= Date(),
+                  !state.log.isPaused(day), !state.log.isDone(prayer, on: day) else { return }
+            selectedPrayer = Slot.ID(day: day, prayer: prayer)
+        }
+        .confirmationDialog(
+            selectedPrayer?.prayer.name ?? "Prayer",
+            isPresented: Binding(get: { selectedPrayer != nil }, set: { if !$0 { selectedPrayer = nil } }),
+            titleVisibility: .visible,
+            presenting: selectedPrayer
+        ) { slot in
+            Button("I prayed") { state.set(.prayed, slot.prayer, on: slot.day) }
+            if let window = state.schedule?.windows(on: slot.day)?.first(where: { $0.prayer == slot.prayer }),
+               let end = window.end, end <= Date() {
+                Button("I made it up later") { state.set(.madeUp, slot.prayer, on: slot.day) }
+            }
+            Button("Cancel", role: .cancel) {}
         }
     }
 
@@ -63,7 +94,13 @@ struct WatchTodayView: View {
                 let done = state.log.isDone(window.prayer, on: moment.day)
                 let upcoming = window.start.map { $0 > now } ?? true
                 Button {
-                    state.set(done ? .none : (window.end.map { $0 <= now } ?? false) ? .madeUp : .prayed, window.prayer, on: moment.day)
+                    if done {
+                        state.set(.none, window.prayer, on: moment.day)
+                    } else if let end = window.end, end <= now {
+                        selectedPrayer = Slot.ID(day: moment.day, prayer: window.prayer)
+                    } else {
+                        state.set(.prayed, window.prayer, on: moment.day)
+                    }
                 } label: {
                     HStack {
                         VStack(alignment: .leading) {

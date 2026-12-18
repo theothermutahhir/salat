@@ -28,6 +28,15 @@ final class AppState: ObservableObject {
     private var observer: NSObjectProtocol?
 
     init() {
+        #if os(watchOS)
+        // Keep the existing Watch cache when moving to the complication’s App Group.
+        if !local.bool(forKey: "watchCacheMigrated") {
+            for (key, value) in UserDefaults.standard.dictionaryRepresentation() where Storage.synced(key) {
+                if local.object(forKey: key) == nil { local.set(value, forKey: key) }
+            }
+            local.set(true, forKey: "watchCacheMigrated")
+        }
+        #endif
         observer = NotificationCenter.default.addObserver(
             forName: NSUbiquitousKeyValueStore.didChangeExternallyNotification, object: cloud, queue: .main
         ) { [weak self] note in
@@ -148,7 +157,7 @@ final class AppState: ObservableObject {
     }
 
     private func reloadWidgets() {
-        #if canImport(WidgetKit) && os(iOS)
+        #if canImport(WidgetKit)
         WidgetCenter.shared.reloadAllTimelines()
         #endif
     }

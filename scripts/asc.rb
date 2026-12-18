@@ -20,7 +20,8 @@ require "fileutils"
 API = "https://api.appstoreconnect.apple.com"
 DEV = %w[DEVELOPMENT IOS_DEVELOPMENT].freeze
 # Bundle id suffix => profile name. The workflow passes the same names to Xcode.
-PROFILES = { "" => "Salat App Store", ".widget" => "Salat Widget App Store", ".watchkitapp" => "Salat Watch App Store" }.freeze
+PROFILES = { "" => "Salat App Store", ".widget" => "Salat Widget App Store", ".watchkitapp" => "Salat Watch App Store",
+             ".watchkitapp.complication" => "Salat Complication App Store" }.freeze
 
 def b64(s) = [s].pack("m0").tr("+/", "-_").delete("=")
 
