@@ -80,6 +80,7 @@ reminder_queue :: proc(t: ^testing.T) {
     testing.expect_value(t, count, 60)
     testing.expect_value(t, output[0].prayer, Prayer.Isha)
     testing.expect_value(t, output[0].kind, Reminder_Kind.End)
+    testing.expect_value(t, output[0].day, i32(DECEMBER_6_2026 - 1))
     for reminder, index in output[:count] {
         testing.expect(t, reminder.due > after)
         if index > 0 {

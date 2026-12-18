@@ -6,8 +6,8 @@ import SwiftUI
 struct SalatApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @Environment(\.scenePhase) private var scenePhase
-    @StateObject private var state = AppState()
-    @StateObject private var notifications = NotificationScheduler()
+    @ObservedObject private var state = AppDelegate.state
+    @ObservedObject private var notifications = AppDelegate.notifications
     @ObservedObject private var circles = CircleStore.shared
     @StateObject private var location = LocationWatcher()
 
@@ -96,7 +96,18 @@ struct SalatApp: App {
 
 /// Opening a circle link hands the invitation to the scene, which SwiftUI's
 /// own lifecycle does not surface.
+@MainActor
 final class AppDelegate: NSObject, UIApplicationDelegate {
+    static let state = AppState()
+    static let notifications = NotificationScheduler()
+
+    func application(_ application: UIApplication,
+                     didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        // A notification action can launch the app without creating a scene.
+        _ = Self.notifications
+        return true
+    }
+
     func application(_ application: UIApplication, configurationForConnecting session: UISceneSession,
                      options: UIScene.ConnectionOptions) -> UISceneConfiguration {
         let configuration = UISceneConfiguration(name: nil, sessionRole: session.role)

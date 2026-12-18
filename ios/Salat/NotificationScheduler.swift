@@ -3,6 +3,36 @@ import Foundation
 import UserNotifications
 
 final class NotificationPresenter: NSObject, UNUserNotificationCenterDelegate {
+    static let category = "prayer"
+    static let prayed = "prayer.prayed"
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter,
+                                didReceive response: UNNotificationResponse,
+                                withCompletionHandler completionHandler: @escaping () -> Void) {
+        let content = response.notification.request.content
+        guard response.actionIdentifier == Self.prayed, content.categoryIdentifier == Self.category,
+              let day = content.userInfo["day"] as? Int32,
+              let prayer = content.userInfo["prayer"] as? Int32 else {
+            completionHandler()
+            return
+        }
+        Task { @MainActor in
+            defer { completionHandler() }
+            let state = AppDelegate.state
+            guard !state.log.isPaused(day) else { return }
+            if prayer == Self.tahajjud {
+                state.setTahajjud(true, on: day)
+            } else if let value = Prayer(rawValue: prayer) {
+                if !state.log.isDone(value, on: day) {
+                    state.set(.prayed, value, on: day)
+                }
+                await AppDelegate.notifications.updateAfterMark(state)
+            }
+        }
+    }
+
+    static let tahajjud: Int32 = -1
+
     func userNotificationCenter(_ center: UNUserNotificationCenter,
                                 willPresent notification: UNNotification,
                                 withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
@@ -24,6 +54,22 @@ final class NotificationScheduler: ObservableObject {
 
     init() {
         center.delegate = presenter
+        let action = UNNotificationAction(identifier: NotificationPresenter.prayed, title: "Prayed", options: [])
+        center.setNotificationCategories([UNNotificationCategory(identifier: NotificationPresenter.category,
+            actions: [action], intentIdentifiers: [], options: [])])
+    }
+
+    func updateAfterMark(_ state: AppState) async {
+        log = state.log
+        refresh(state.preferences)
+        await worker?.value
+    }
+
+    private func reminderContent(day: Int32, prayer: Int32) -> UNMutableNotificationContent {
+        let content = UNMutableNotificationContent()
+        content.categoryIdentifier = NotificationPresenter.category
+        content.userInfo = ["day": day, "prayer": prayer]
+        return content
     }
 
     /// No reminders are scheduled for days inside a pause, and none about a
@@ -77,13 +123,9 @@ final class NotificationScheduler: ObservableObject {
                 guard let prayer = Prayer(rawValue: item.prayer) else { continue }
                 let due = Date(timeIntervalSince1970: Double(item.due))
                 let boundary = Date(timeIntervalSince1970: Double(item.boundary))
-                // The day the prayer belongs to. Isha can end after midnight, which is still the day before's.
-                var day = Clock.civilDay(at: item.kind == 0 ? boundary : boundary.addingTimeInterval(-1), in: city.timeZone)
-                if item.kind != 0, prayer == .isha,
-                   Clock.calendar(in: city.timeZone).component(.hour, from: boundary) < 12 { day -= 1 }
-                if log.isPaused(day) { continue }
-                if item.kind != 0, log.isDone(prayer, on: day) { continue }
-                let content = UNMutableNotificationContent()
+                if log.isPaused(item.day) { continue }
+                if item.kind != 0, log.isDone(prayer, on: item.day) { continue }
+                let content = reminderContent(day: item.day, prayer: item.prayer)
                 if item.kind == 0 {
                     content.title = "\(prayer.name) starts"
                 } else {
@@ -103,9 +145,9 @@ final class NotificationScheduler: ObservableObject {
 
             if preferences.tahajjud, preferences.tahajjudReminder {
                 let schedule = PrayerCore.cache(now: Date(), preferences: preferences, city: city)
-                for due in Tahajjud.starts(in: schedule, night: preferences.night) where due > Date() {
-                    if log.isPaused(Clock.civilDay(at: due, in: city.timeZone)) { continue }
-                    let content = UNMutableNotificationContent()
+                for (day, due) in Tahajjud.starts(in: schedule, night: preferences.night) where due > Date() {
+                    if log.isPaused(day) { continue }
+                    let content = reminderContent(day: day, prayer: NotificationPresenter.tahajjud)
                     content.title = "Tahajjud"
                     content.body = "The last third of the night has begun · \(city.name)"
                     content.sound = .default

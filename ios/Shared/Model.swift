@@ -142,14 +142,14 @@ struct Tahajjud: Equatable {
     }
 
     /// Every night the schedule covers, for reminders.
-    static func starts(in schedule: ScheduleCache, night: NightSpan) -> [Date] {
+    static func starts(in schedule: ScheduleCache, night: NightSpan) -> [(day: Int32, start: Date)] {
         (0..<Int32(schedule.days.count)).compactMap { offset in
             let day = schedule.firstDay + offset
             guard let evening = schedule.windows(on: day - 1), let morning = schedule.windows(on: day),
                   let sunset = evening[Int(Prayer.maghrib.rawValue)].start,
                   let fajr = morning[Int(Prayer.fajr.rawValue)].start else { return nil }
             let close = night == .toSunrise ? (morning[Int(Prayer.fajr.rawValue)].end ?? fajr) : fajr
-            return min(sunset.addingTimeInterval(close.timeIntervalSince(sunset) * 2 / 3), fajr)
+            return (day, min(sunset.addingTimeInterval(close.timeIntervalSince(sunset) * 2 / 3), fajr))
         }
     }
 }

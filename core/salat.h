@@ -23,6 +23,7 @@ typedef struct {
     int64_t boundary;
     int32_t prayer;
     int32_t kind;
+    int32_t day; // Original prayer day, even for an end alert after midnight.
 } SalatReminder;
 
 // Output has five elements ordered Fajr, Dhuhr, Asr, Maghrib, Isha.

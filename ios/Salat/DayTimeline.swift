@@ -175,8 +175,10 @@ struct DayTimeline: View {
         let missed = !done && (window.end.map { $0 <= now } ?? false)
         let open = window.contains(now)
         let upcoming = window.start.map { $0 > now } ?? true
-        let fill = done ? Theme.doneFill : open ? Theme.color(for: window.prayer) : Theme.idle
-        let ink = done ? Theme.doneInk : open ? Color.white : missed ? Theme.warm : Theme.idleInk
+        let tint = Theme.prayerInk(window.prayer)
+        let fill = open && !done ? Theme.color(for: window.prayer)
+            : missed ? Theme.idle : tint.opacity(done ? 0.17 : 0.07)
+        let ink = done ? tint : open ? Color.white : missed ? Theme.warm : tint
         let times = [window.start, window.end].map { $0.map { Clock.time($0, in: zone) } ?? "—" }
 
         return Button {
@@ -210,8 +212,6 @@ struct DayTimeline: View {
                     ZStack(alignment: .top) {
                         fill
                         if open, !done, let start = window.start, let end = window.end, end > start {
-                            // Lighten what is left and darken what has passed, so it shows on dark colours too.
-                            Color.white.opacity(0.14)
                             Color.black.opacity(0.42)
                                 .frame(height: proxy.size.height * min(1, max(0, now.timeIntervalSince(start) / end.timeIntervalSince(start))))
                         }

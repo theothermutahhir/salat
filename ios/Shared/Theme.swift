@@ -29,7 +29,6 @@ enum Theme {
     static let muted = Color(light: 0x5a6e69, dark: 0x8fa8a1)
     static let idle = Color(light: 0xe6ebe5, dark: 0x142b26)
     static let idleInk = Color(light: 0x2c4540, dark: 0xbfd3cd)
-    static let doneFill = Color(light: 0xd5e8f5, dark: 0x16344a)
     static let doneInk = Color(light: 0x1f6fa8, dark: 0x7cc4f2)
     static let primary = Color(light: 0x0f6b5c, dark: 0x1b8c78)
     static let second = Color(light: 0x2f8fd0, dark: 0x4aa8e6)
@@ -67,14 +66,25 @@ enum Theme {
         }
     }
 
+    /// Lighter accents keep labels and checkmarks readable on dark surfaces.
+    static func prayerInk(_ prayer: Prayer) -> Color {
+        switch prayer {
+        case .fajr: Color(light: 0x155579, dark: 0x8dd6ff)
+        case .dhuhr: Color(light: 0x794300, dark: 0xffcd76)
+        case .asr: Color(light: 0x005a46, dark: 0x79e4bd)
+        case .maghrib: Color(light: 0x922d29, dark: 0xffaaa0)
+        case .isha: Color(light: 0x533187, dark: 0xd1b7ff)
+        }
+    }
+
     /// Each prayer has its own card colour and pattern.
     static func color(for prayer: Prayer) -> Color {
         switch prayer {
-        case .fajr: Color(hex: 0x1f6f9c)
-        case .dhuhr: Color(hex: 0xdd8a24)
-        case .asr: Color(hex: 0x14806c)
-        case .maghrib: Color(hex: 0x8e3f7d)
-        case .isha: Color(hex: 0x123a4f)
+        case .fajr: Color(hex: 0x185e85)
+        case .dhuhr: Color(hex: 0x905000)
+        case .asr: Color(hex: 0x076551)
+        case .maghrib: Color(hex: 0xa13835)
+        case .isha: Color(hex: 0x553b88)
         }
     }
 }
@@ -88,7 +98,7 @@ struct PrayerDots: View {
         HStack(spacing: size * 0.45) {
             ForEach(Prayer.allCases) { prayer in
                 Circle()
-                    .fill(mask & prayer.bit != 0 ? Theme.second : Theme.idle)
+                    .fill(mask & prayer.bit != 0 ? Theme.prayerInk(prayer) : Theme.idle)
                     .frame(width: size, height: size)
             }
         }

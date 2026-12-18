@@ -21,4 +21,5 @@ int main(void) {
     assert(reminders[0].due == windows[0].start);
     assert(reminders[1].prayer == 0 && reminders[1].kind == 1);
     assert(reminders[1].due == windows[0].end);
+    assert(reminders[0].day == day && reminders[1].day == day);
 }

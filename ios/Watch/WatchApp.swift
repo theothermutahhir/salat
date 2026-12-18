@@ -34,7 +34,7 @@ struct WatchTodayView: View {
             if let slot = moment.current, let end = slot.window.end {
                 let done = state.log.isDone(slot.window.prayer, on: slot.day)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Now").font(Theme.font(.caption2, weight: .semibold)).textCase(.uppercase).foregroundStyle(Theme.second)
+                    Text("Now").font(Theme.font(.caption2, weight: .semibold)).textCase(.uppercase).foregroundStyle(Theme.prayerInk(slot.window.prayer))
                     Text(slot.window.prayer.name).font(Theme.font(.title2, weight: .semibold))
                     Text("\(Clock.remaining(from: now, to: end)) left")
                         .font(Theme.font(.headline, weight: .semibold))
@@ -45,7 +45,7 @@ struct WatchTodayView: View {
                         Label(done ? "Done" : "Prayed", systemImage: done ? "checkmark.circle.fill" : "circle")
                             .frame(maxWidth: .infinity)
                     }
-                    .tint(done ? Theme.now : Theme.sun)
+                    .tint(done ? Theme.color(for: slot.window.prayer) : Theme.sun)
                     .buttonStyle(.borderedProminent)
                     .foregroundStyle(done ? Color.white : Color.black)
                     .sensoryFeedback(.success, trigger: done)
@@ -53,7 +53,7 @@ struct WatchTodayView: View {
                 .listRowBackground(Color.clear)
             } else if let slot = moment.next, let start = slot.window.start {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Next").font(Theme.font(.caption2, weight: .semibold)).textCase(.uppercase).foregroundStyle(Theme.second)
+                    Text("Next").font(Theme.font(.caption2, weight: .semibold)).textCase(.uppercase).foregroundStyle(Theme.prayerInk(slot.window.prayer))
                     Text(slot.window.prayer.name).font(Theme.font(.title2, weight: .semibold))
                     Text("at \(Clock.time(start, in: zone))").font(Theme.font(.headline, weight: .semibold))
                 }
@@ -75,7 +75,7 @@ struct WatchTodayView: View {
                         }
                         Spacer()
                         Image(systemName: done ? "checkmark.circle.fill" : "circle")
-                            .foregroundStyle(done ? Theme.second : .secondary)
+                            .foregroundStyle(done ? Theme.prayerInk(window.prayer) : .secondary)
                     }
                 }
                 .disabled(upcoming && !done)

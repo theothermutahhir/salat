@@ -23,6 +23,7 @@ Reminder :: struct {
     due, boundary: i64,
     prayer: Prayer,
     kind: Reminder_Kind,
+    day: i32,
 }
 
 UNAVAILABLE :: min(i64)
@@ -200,12 +201,12 @@ salat_reminders :: proc "c" (day: i32, settings: ^Settings, after: i64, starts, 
         for prayer in Prayer {
             window := windows[prayer]
             if starts != 0 && window.start > after {
-                insert_reminder(output, &count, capacity, {window.start, window.start, prayer, .Start})
+                insert_reminder(output, &count, capacity, {window.start, window.start, prayer, .Start, date})
             }
             if ends != 0 && window.end != UNAVAILABLE {
                 due := window.end - i64(max(lead, 0)) * 60
                 if due > after && due > window.start {
-                    insert_reminder(output, &count, capacity, {due, window.end, prayer, .End})
+                    insert_reminder(output, &count, capacity, {due, window.end, prayer, .End, date})
                 }
             }
         }
