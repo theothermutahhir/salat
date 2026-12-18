@@ -111,6 +111,13 @@ def dev?(c) = DEV.include?(c.dig("attributes", "certificateType"))
 case ARGV[0]
 when "certificate"
   certificate(ARGV.fetch(1))
+when "complication"
+  identifier = ENV.fetch("BUNDLE_ID") + ".watchkitapp.complication"
+  unless all("#{API}/v1/bundleIds?filter[identifier]=#{identifier}").any? { |b| b.dig("attributes", "identifier") == identifier }
+    call(Net::HTTP::Post, "#{API}/v1/bundleIds", { data: {
+      type: "bundleIds", attributes: { identifier: identifier, name: "Salah Watch Complication", platform: "IOS" }
+    } })
+  end
 when "profiles"
   profiles
 when "team"
@@ -127,5 +134,5 @@ when "new"
     puts "no list from before the build; nothing revoked"
   end
 else
-  abort "usage: asc.rb certificate DIR | profiles | team | list FILE | new FILE"
+  abort "usage: asc.rb certificate DIR | complication | profiles | team | list FILE | new FILE"
 end

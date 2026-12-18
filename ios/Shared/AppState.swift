@@ -28,15 +28,6 @@ final class AppState: ObservableObject {
     private var observer: NSObjectProtocol?
 
     init() {
-        #if os(watchOS)
-        // Keep the existing Watch cache when moving to the complication’s App Group.
-        if !local.bool(forKey: "watchCacheMigrated") {
-            for (key, value) in UserDefaults.standard.dictionaryRepresentation() where Storage.synced(key) {
-                if local.object(forKey: key) == nil { local.set(value, forKey: key) }
-            }
-            local.set(true, forKey: "watchCacheMigrated")
-        }
-        #endif
         observer = NotificationCenter.default.addObserver(
             forName: NSUbiquitousKeyValueStore.didChangeExternallyNotification, object: cloud, queue: .main
         ) { [weak self] note in
@@ -198,18 +189,22 @@ enum Storage {
     }
 
     static func read(_ defaults: UserDefaults) -> Snapshot {
+        readValues(defaults.dictionaryRepresentation())
+    }
+
+    static func readValues(_ values: [String: Any]) -> Snapshot {
         var snapshot = Snapshot()
-        if let data = defaults.data(forKey: preferencesKey),
+        if let data = values[preferencesKey] as? Data,
            let value = try? JSONDecoder().decode(Preferences.self, from: data) {
             snapshot.preferences = value
         }
-        if let data = defaults.data(forKey: scheduleKey) {
+        if let data = values[scheduleKey] as? Data {
             snapshot.schedule = try? JSONDecoder().decode(ScheduleCache.self, from: data)
         }
-        if let data = defaults.data(forKey: pausesKey) {
+        if let data = values[pausesKey] as? Data {
             snapshot.log.pauses = (try? JSONDecoder().decode([Pause].self, from: data)) ?? []
         }
-        for (key, value) in defaults.dictionaryRepresentation() where key.hasPrefix("log.") {
+        for (key, value) in values where key.hasPrefix("log.") {
             guard let data = value as? Data,
                   let days = try? JSONDecoder().decode([String: Int].self, from: data) else { continue }
             for (day, mask) in days {

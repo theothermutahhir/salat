@@ -103,7 +103,6 @@ targets:
     entitlements:
       path: Watch/Watch.entitlements
       properties:
-        com.apple.security.application-groups: [group.$(SALAT_BUNDLE_ID)]
         # The Watch reads and writes the same iCloud key-value store as the iPhone app.
         com.apple.developer.ubiquity-kvstore-identifier: $(TeamIdentifierPrefix)$(SALAT_BUNDLE_ID)
     info:
@@ -113,7 +112,6 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UIAppFonts: [Jost-Regular.ttf, Jost-Medium.ttf, Jost-SemiBold.ttf]
-        SalatAppGroup: group.$(SALAT_BUNDLE_ID)
         CFBundleURLTypes:
           - CFBundleURLSchemes: [salat-watch]
         WKApplication: true
@@ -130,14 +128,13 @@ targets:
     entitlements:
       path: Complication/Complication.entitlements
       properties:
-        com.apple.security.application-groups: [group.$(SALAT_BUNDLE_ID)]
+        com.apple.developer.ubiquity-kvstore-identifier: $(TeamIdentifierPrefix)$(SALAT_BUNDLE_ID)
     info:
       path: Complication/Info.plist
       properties:
         CFBundleDisplayName: Salah
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        SalatAppGroup: group.$(SALAT_BUNDLE_ID)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
 schemes:

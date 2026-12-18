@@ -57,6 +57,7 @@ jobs:
         working-directory: ios
         run: |
           set -euo pipefail
+          ../scripts/asc.rb complication
           ../scripts/asc.rb list "$RUNNER_TEMP/certs-before"
           xcodebuild build -project Salat.xcodeproj -scheme Salat -configuration Debug \
             -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/register" \

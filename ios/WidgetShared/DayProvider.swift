@@ -22,7 +22,7 @@ struct DayProvider: TimelineProvider {
         let dates = Set((first.moment?.boundaries(after: first.date) ?? [])
             + [first.moment?.current?.window.end, first.moment?.next?.window.start]
                 .compactMap { $0 }.filter { $0 > first.date }).sorted()
-        let entries = [first] + dates.map { entry(at: $0) }
+        let entries = [first] + dates.map { DayEntry(date: $0, schedule: first.schedule, log: first.log) }
         let zone = first.schedule?.timeZone ?? .current
         let calendar = Clock.calendar(in: zone)
         let midnight = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: first.date)) ?? first.date
@@ -30,7 +30,13 @@ struct DayProvider: TimelineProvider {
     }
 
     private func entry(at date: Date) -> DayEntry {
+        #if os(watchOS)
+        let cloud = NSUbiquitousKeyValueStore.default
+        cloud.synchronize()
+        let stored = Storage.readValues(cloud.dictionaryRepresentation)
+        #else
         let stored = Storage.read(Storage.local)
+        #endif
         return DayEntry(date: date, schedule: stored.schedule, log: stored.log)
     }
 
