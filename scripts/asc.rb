@@ -21,7 +21,7 @@ API = "https://api.appstoreconnect.apple.com"
 DEV = %w[DEVELOPMENT IOS_DEVELOPMENT].freeze
 # Bundle id suffix => profile name. The workflow passes the same names to Xcode.
 PROFILES = { "" => "Salat App Store", ".widget" => "Salat Widget App Store", ".watchkitapp" => "Salat Watch App Store",
-             ".watchkitapp.complication" => "Salat Complication App Store" }.freeze
+             ".watchkitapp.prayerface" => "Salat Complication App Store" }.freeze
 
 def b64(s) = [s].pack("m0").tr("+/", "-_").delete("=")
 
@@ -112,7 +112,7 @@ case ARGV[0]
 when "certificate"
   certificate(ARGV.fetch(1))
 when "complication"
-  identifier = ENV.fetch("BUNDLE_ID") + ".watchkitapp.complication"
+  identifier = ENV.fetch("BUNDLE_ID") + ".watchkitapp.prayerface"
   unless all("#{API}/v1/bundleIds?filter[identifier]=#{identifier}").any? { |b| b.dig("attributes", "identifier") == identifier }
     call(Net::HTTP::Post, "#{API}/v1/bundleIds", { data: {
       type: "bundleIds", attributes: { identifier: identifier, name: "Salah Watch Complication", platform: "IOS" }

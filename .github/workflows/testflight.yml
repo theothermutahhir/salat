@@ -119,7 +119,7 @@ jobs:
             <key>provisioningProfiles</key><dict>
               <key>$BUNDLE_ID</key><string>Salat App Store</string>
               <key>$BUNDLE_ID.widget</key><string>Salat Widget App Store</string>
-              <key>$BUNDLE_ID.watchkitapp.complication</key><string>Salat Complication App Store</string>
+              <key>$BUNDLE_ID.watchkitapp.prayerface</key><string>Salat Complication App Store</string>
               <key>$BUNDLE_ID.watchkitapp</key><string>Salat Watch App Store</string>
             </dict>
           </dict></plist>
