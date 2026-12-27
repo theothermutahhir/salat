@@ -22,8 +22,8 @@ permissions:
 
 jobs:
   ios:
-    # macos-15 has far more runners than macos-26. App Store Connect needs Xcode 26, which it also carries.
-    runs-on: macos-15
+    # App Store Connect needs Xcode 26. If one image has no free runners, the other (macos-15) carries it too.
+    runs-on: macos-26
     environment: testflight
     timeout-minutes: 45
     env:
