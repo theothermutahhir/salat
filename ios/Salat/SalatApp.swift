@@ -91,7 +91,11 @@ struct SalatApp: App {
 
     /// Launched with SALAT_DEMO set, a fresh install shows a filled-in day. Used for CI screenshots.
     private func seedDemo() {
-        guard ProcessInfo.processInfo.environment["SALAT_DEMO"] != nil, state.preferences.city == nil else { return }
+        guard ProcessInfo.processInfo.environment["SALAT_DEMO"] != nil else { return }
+        defer {
+            if let city = state.preferences.city { circles.showDemo(day: Clock.civilDay(at: .now, in: city.timeZone)) }
+        }
+        guard state.preferences.city == nil else { return }
         let city = demoCity()
         // The script that takes the picture sets the clock in the status bar to match.
         try? city.zone.write(to: URL.documentsDirectory.appending(path: "demo-zone"), atomically: true, encoding: .utf8)
@@ -106,7 +110,6 @@ struct SalatApp: App {
             }
         }
         state.backdate(since: day - 24)
-        circles.showDemo(day: day)
         // Today: everything whose time has passed is prayed, so the open prayer is the one thing left.
         if let moment = Moment(now: .now, schedule: PrayerCore.cache(now: .now, preferences: state.preferences, city: city)) {
             for prayer in Prayer.allCases where PrayerLog.position(prayer, on: day) <= moment.lastEnded {

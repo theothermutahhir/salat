@@ -255,6 +255,7 @@ struct TodayView: View {
                 showsSettings = true
             }
             .font(Theme.font(.footnote, weight: .semibold))
+            .foregroundStyle(.white)
             .buttonStyle(.borderedProminent)
             .buttonBorderShape(.capsule)
             .tint(Theme.accent)

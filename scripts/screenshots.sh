@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Captures the app's screens in the simulator, on a Mac.
-# Usage: screenshots.sh Salat.app output-folder store|intro
+# Usage: screenshots.sh Salat.app output-folder store|side|intro
+# "side" is only the screens with the cards beside or below the day.
 set -euo pipefail
 app="$1" out="$2" screens="${3:-store}"
 
@@ -51,19 +52,23 @@ fi
 
 # App Store sizes: the 6.9 inch iPhone, the 13 inch iPad and the 46 mm Watch.
 fresh "$phone"
-shoot iphone-asr light today Asr
+[ "$screens" = side ] || shoot iphone-asr light today Asr
 shoot iphone-circle light circle Asr
-shoot iphone-missed light missed Asr
-fresh "$phone"
-shoot iphone-maghrib light today Maghrib
-fresh "$phone"
-shoot iphone-isha dark today Isha
+if [ "$screens" != side ]; then
+  shoot iphone-missed light missed Asr
+  fresh "$phone"
+  shoot iphone-maghrib light today Maghrib
+  fresh "$phone"
+  shoot iphone-isha dark today Isha
+fi
 xcrun simctl shutdown all
 fresh "$pad"
 shoot ipad-asr light today Asr
 fresh "$pad"
 shoot ipad-isha dark today Isha
 xcrun simctl shutdown all
+
+[ "$screens" != side ] || exit 0
 
 # The Watch shows its own clock, so move this Mac to a time zone where it is past four.
 offset=$(( (10#$(date -u +%H) - 16 + 36) % 24 - 12 ))

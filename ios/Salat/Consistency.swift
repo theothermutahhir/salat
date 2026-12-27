@@ -146,6 +146,8 @@ struct QazaCard: View {
             Spacer()
             Button("Qaza", action: open)
                 .font(Theme.font(.subheadline, weight: .semibold))
+                // The card's ink would otherwise colour the label.
+                .foregroundStyle(.white)
                 .buttonStyle(.borderedProminent)
                 .buttonBorderShape(.capsule)
         }

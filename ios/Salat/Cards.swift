@@ -16,6 +16,7 @@ struct FamilyCard: View {
                 Spacer()
                 Button(others.isEmpty && circles.circles.isEmpty ? "Start a circle" : "Manage", action: manage)
                     .font(Theme.font(.subheadline))
+                    .foregroundStyle(Theme.primary)
             }
             if circles.circles.isEmpty {
                 Text("Share a link and see each other's prayers and streaks for the day.")
