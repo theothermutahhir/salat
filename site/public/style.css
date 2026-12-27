@@ -1,0 +1,57 @@
+@font-face { font-family: Jost; src: url(/Jost-Regular.ttf); font-weight: 400; font-display: swap; }
+@font-face { font-family: Jost; src: url(/Jost-SemiBold.ttf); font-weight: 600; font-display: swap; }
+:root { color-scheme: light dark; --paper: #f4f6f1; --ink: #10302c; --muted: #5a6e69; --line: #d5ddd4; --link: #0f6b5c; }
+@media (prefers-color-scheme: dark) { :root { --paper: #081614; --ink: #e6f3ee; --muted: #8fa8a1; --line: #1f3a34; --link: #6fd0bd; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 18px/1.6 Jost, system-ui, sans-serif; }
+header, main, footer { max-width: 42rem; margin: 0 auto; padding: 0 1.25rem; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.25rem; padding-top: 1.5rem; }
+header .home { display: flex; align-items: center; gap: .75rem; margin-right: auto; color: inherit; font-weight: 600; text-decoration: none; }
+header img { width: 40px; height: 40px; border-radius: 9px; }
+main { padding-top: 2.5rem; padding-bottom: 3rem; }
+h1 { font-size: clamp(2rem, 7vw, 2.75rem); line-height: 1.1; margin: 0 0 1rem; text-wrap: balance; }
+h2 { font-size: 1.3rem; line-height: 1.25; margin: 2.25rem 0 .5rem; }
+p, ul { margin: 0 0 1rem; }
+ul { padding-left: 1.25rem; }
+li { margin-bottom: .35rem; }
+a { color: var(--link); text-underline-offset: .18em; }
+a:focus-visible { outline: 3px solid #f2b632; outline-offset: 3px; border-radius: 3px; }
+.muted, footer { color: var(--muted); }
+footer { border-top: 1px solid var(--line); padding-top: 1.25rem; padding-bottom: 2.5rem; font-size: 1rem; }
+
+/* The front page: one day, a prayer to each section. */
+.day { max-width: none; padding: 0; }
+.day section { position: relative; overflow: hidden; color: #fff; background: var(--ground); }
+.day canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.day section::before { content: ""; position: absolute; inset: 0; z-index: 1; background: linear-gradient(90deg, var(--ground) 25%, color-mix(in srgb, var(--ground) 15%, transparent)); }
+.day .in { position: relative; z-index: 2; max-width: 70rem; margin: 0 auto; padding: clamp(3.5rem, 9vw, 7rem) 1.5rem 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 24rem); gap: 3rem clamp(2rem, 8vw, 7rem); align-items: center; }
+.day .words { max-width: 33rem; padding-bottom: clamp(3.5rem, 9vw, 7rem); }
+.day h1 { font-size: clamp(2.75rem, 7vw, 5rem); line-height: 1; letter-spacing: -.025em; margin-bottom: 1.5rem; }
+.day h2 { font-size: clamp(2rem, 4.5vw, 3.25rem); line-height: 1.05; letter-spacing: -.02em; margin: 0 0 1.25rem; text-wrap: balance; }
+.day p { font-size: 1.25rem; line-height: 1.5; }
+.day .soon { font-weight: 600; color: #ffd98a; margin: 0; }
+.day img { display: block; max-width: 100%; height: auto; }
+.asr { --ground: #076551; } .maghrib { --ground: #a13835; } .isha { --ground: #553b88; } .fajr { --ground: #185e85; } .dhuhr { --ground: #905000; }
+.phone { align-self: end; height: clamp(26rem, 56vw, 40rem); overflow: hidden; padding: 10px 10px 0; background: #0c1413; border-radius: 3.4rem 3.4rem 0 0; }
+.phone img { width: 100%; border-radius: 2.8rem 2.8rem 0 0; }
+.devices { position: relative; align-self: end; }
+.devices .pad { height: clamp(20rem, 48vw, 36rem); overflow: hidden; padding: 12px 12px 0; background: #0c1413; border-radius: 2rem 2rem 0 0; }
+.devices .pad img { width: 100%; border-radius: 1.3rem 1.3rem 0 0; }
+.devices .watch { position: absolute; left: -3.5rem; bottom: 2.5rem; width: 11rem; padding: 10px; background: #0c1413; border-radius: 3rem; box-shadow: 0 0 0 2px #ffffff40; }
+.devices .watch img { border-radius: 2.4rem; }
+.rest { max-width: 70rem; margin: 0 auto; padding: clamp(4rem, 9vw, 7rem) 1.5rem 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 32rem); gap: 3rem 6rem; align-items: center; }
+@media (max-width: 52rem) {
+  .day .in, .rest { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .day .words { padding-bottom: 2.5rem; }
+  .day section::before { background: linear-gradient(180deg, var(--ground) 35%, color-mix(in srgb, var(--ground) 15%, transparent)); }
+  .phone, .devices { width: min(100%, 22rem); margin: 0 auto; }
+  .phone { height: 28rem; }
+  .devices .watch { left: -.5rem; width: 8.5rem; border-radius: 2.4rem; } .devices .watch img { border-radius: 1.9rem; }
+}
+body:has(.day) header, body:has(.day) footer { max-width: 70rem; padding-left: 1.5rem; padding-right: 1.5rem; }
+body:has(.day) header { padding-bottom: 1.5rem; }
+/* The circle is at the end of its screen, so this phone is shown whole. */
+.day .dhuhr .in { align-items: center; }
+.dhuhr .phone { align-self: center; justify-self: center; width: 20rem; height: auto; padding: 9px; border-radius: 3.1rem; margin-bottom: clamp(3.5rem, 9vw, 7rem); }
+.dhuhr .phone img { border-radius: 2.6rem; }
+@media (max-width: 52rem) { .dhuhr .phone { width: min(100%, 18rem); margin: 0 auto 3.5rem; } }

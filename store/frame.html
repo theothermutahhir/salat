@@ -1,0 +1,26 @@
+<!doctype html>
+<meta charset="utf-8">
+<!-- One App Store picture. render.sh opens this with ?prayer=&image=&text=&kind= at the size Apple asks for. -->
+<style>
+@font-face { font-family: Jost; src: url(/site/public/Jost-SemiBold.ttf); font-weight: 600; }
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; overflow: hidden; }
+body { position: relative; color: #fff; font: 600 118px/1.04 Jost; letter-spacing: -.02em; text-align: center; background: var(--ground); }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+body::before { content: ""; position: absolute; inset: 0; z-index: 1; background: linear-gradient(180deg, var(--ground) 14%, color-mix(in srgb, var(--ground) 10%, transparent) 45%); }
+h1 { position: absolute; z-index: 2; inset: 0 90px auto; height: 560px; display: grid; place-content: center; font: inherit; text-wrap: balance; }
+.device { position: absolute; z-index: 2; left: 50%; top: 580px; width: 1080px; translate: -50% 0; padding: 24px; background: #0c1413; border-radius: 172px; }
+.device img { display: block; width: 100%; border-radius: 150px; }
+.pad h1 { height: 500px; font-size: 128px; } .pad .device { top: 520px; width: 1700px; padding: 30px; border-radius: 90px; } .pad .device img { border-radius: 62px; }
+</style>
+<body><canvas></canvas><h1></h1><div class="device"><img></div></body>
+<script type="module">
+import { drawPattern } from "/site/public/pattern.js";
+const q = new URLSearchParams(location.search), prayer = q.get("prayer");
+const ground = { asr: "#076551", maghrib: "#a13835", isha: "#553b88", fajr: "#185e85", dhuhr: "#905000" };
+document.body.style.setProperty("--ground", ground[prayer]);
+document.body.className = q.get("kind");
+document.querySelector("h1").textContent = q.get("text");
+document.querySelector("img").src = q.get("image");
+drawPattern(document.querySelector("canvas"), prayer, { zoom: 3.2 });
+</script>

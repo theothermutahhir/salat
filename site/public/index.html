@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Salah for the Distracted</title>
+<meta name="description" content="A free prayer app that tells you when prayer time is running out, for iPhone, iPad and Apple Watch.">
+<link rel="icon" href="/icon.png">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header><a class="home" href="/"><img src="/icon.png" alt="">Salah for the Distracted</a><a href="/privacy">Privacy</a><a href="/support">Support</a></header>
+<main class="day">
+<section class="asr"><canvas data-prayer="asr" aria-hidden="true"></canvas><div class="in">
+<div class="words"><h1>Know when prayer time is running out</h1>
+<p>Most prayer apps tell you when a prayer begins. I'd think "in five minutes", and then it was gone. I wanted an app that tells me when the time is nearly up.</p>
+<p>Salah for the Distracted shows how long you have left, and reminds you before a prayer ends.</p>
+<p class="soon">Coming soon to iPhone, iPad and Apple Watch</p></div>
+<div class="phone"><img src="/iphone-asr.webp" width="880" height="1912" alt="The Today screen with Asr open, the time left, and a button to mark it prayed"></div>
+</div></section>
+<section class="maghrib"><canvas data-prayer="maghrib" aria-hidden="true"></canvas><div class="in">
+<div class="words"><h2>Free, with no ads and nothing to distract you</h2>
+<p>An app for people who get distracted shouldn't add to it. There is nothing to buy, no ads, no feed and no account to make. You open it, see your day, and get back to it.</p></div>
+<div class="phone"><img src="/iphone-maghrib.webp" width="880" height="1912" alt="The Today screen in the evening, with the day's prayers on a timeline"></div>
+</div></section>
+<section class="isha"><canvas data-prayer="isha" aria-hidden="true"></canvas><div class="in">
+<div class="words"><h2>Know how many prayers you have to make up</h2>
+<p>I wanted a number I could trust. That's why you tell the app when you've prayed: one tap in the app, on the reminder or on your Watch. Whatever you miss is kept in a list, so you don't have to remember it.</p></div>
+<div class="phone"><img src="/iphone-missed.webp" width="880" height="1912" alt="The list of missed prayers, each with a button to mark it made up"></div>
+</div></section>
+<section class="fajr"><canvas data-prayer="fajr" aria-hidden="true"></canvas><div class="in">
+<div class="words"><h2>Make them up, and don't miss the next one</h2>
+<p>Pray one you owe, mark it made up, and watch the list get shorter. Meanwhile, the reminders help you catch today's prayers in time.</p>
+<p>Going away or unwell? Pause for a few days and nothing counts as missed.</p></div>
+<div class="phone"><img src="/iphone-isha.webp" width="880" height="1912" alt="The Today screen at night, with Isha open"></div>
+</div></section>
+<section class="dhuhr"><canvas data-prayer="dhuhr" aria-hidden="true"></canvas><div class="in">
+<div class="words"><h2>Building the habit is hard, so bring your people</h2>
+<p>Invite family and friends with a link, and keep each other accountable right in the app. You see each other's prayers for the day and how many you've prayed in a row.</p></div>
+<div class="phone"><img src="/iphone-circle.webp" width="880" height="1912" alt="The Family and friends card, showing each person's prayers for the day"></div>
+</div></section>
+<div class="rest"><div><h2>On your iPhone, iPad and Apple Watch</h2>
+<p>Keep the time left in view with a widget or a watch face complication. iCloud keeps your devices in step.</p>
+<p>Prayer times follow the city you choose, with six calculation methods and Standard or Hanafi Asr.</p></div>
+<div class="devices"><div class="pad"><img src="/ipad-asr.webp" width="1200" height="1600" alt="The Today screen on iPad, with the timeline beside past days"></div>
+<div class="watch"><img src="/watch-asr.webp" width="416" height="496" alt="The Apple Watch app with Asr open"></div></div></div>
+<script type="module">import { drawAll } from "/pattern.js"; drawAll({ zoom: 1.35 });</script>
+</main>
+<footer>Salah for the Distracted is <a href="https://github.com/theothermutahhir/salat">open source</a>.</footer>
+</body>
+</html>
