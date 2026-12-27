@@ -30,6 +30,8 @@ pids+=($!)
 picture ipad-2 isha ipad-isha pad 2064,2752 "Free, with no ads or distractions" &
 pids+=($!)
 for pid in "${pids[@]}"; do wait "$pid"; done
+# App Store Connect requires the medium iPhone size too. The proportions match to within 0.1%.
+for n in 1 2 3 4 5; do magick "$out/iphone-$n.png" -resize '1206x2622!' "PNG24:$out/iphone-medium-$n.png"; done
 # Apple wants the plain screen for the Watch.
 magick "$shots/watch-asr.png" -alpha off "PNG24:$out/watch-1.png"
 for name in iphone-asr iphone-maghrib iphone-missed iphone-isha iphone-circle; do magick "$shots/$name.png" -resize 880x -quality 82 "site/public/$name.webp"; done
