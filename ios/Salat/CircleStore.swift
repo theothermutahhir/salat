@@ -70,6 +70,15 @@ final class CircleStore: ObservableObject {
             .sorted { ($0.streak, $0.name) > ($1.streak, $1.name) }
     }
 
+    #if DEBUG
+    /// Made-up people for the screenshots. The simulator has no iCloud to read real circles from.
+    func showDemo(day: Int32) {
+        let people: [(String, UInt8, Int)] = [("Maryam", 0b00111, 48), ("Yusuf", 0b00111, 21), ("Amina", 0b00011, 9)]
+        circles = [PrayerCircle(id: CKRecordZone.ID(zoneName: "circle-demo"), title: "Family", owned: true, url: nil,
+                                members: people.map { CircleMember(id: $0.0, name: $0.0, day: day, mask: $0.1, streak: $0.2, total: $0.2) })]
+    }
+    #endif
+
     /// Reads every circle this person owns or has joined.
     func refresh() async {
         guard let container else {

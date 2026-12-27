@@ -13,8 +13,28 @@ struct SalatWatchApp: App {
     var body: some Scene {
         WindowGroup {
             WatchTodayView().environmentObject(Self.state)
+                #if DEBUG
+                .onAppear(perform: seedDemo)
+                #endif
         }
     }
+
+    #if DEBUG
+    /// Launched with SALAT_DEMO set, shows a day without an iPhone to send it. Used for CI screenshots.
+    private func seedDemo() {
+        guard ProcessInfo.processInfo.environment["SALAT_DEMO"] != nil else { return }
+        // The script that takes the picture picks a time zone where it is between four and five.
+        let zone = TimeZone.current
+        let today = Clock.civilDay(at: .now, in: zone)
+        // Start and end of each prayer, in minutes after local midnight.
+        let minutes = [345, 440, 765, 930, 930, 1090, 1090, 1180, 1180, 1785]
+        let days = (today - 1...today + 2).map { day in
+            minutes.map { Int64(day) * 86_400 + Int64($0 * 60 - zone.secondsFromGMT()) }
+        }
+        Self.state.save(ScheduleCache(city: "Amsterdam", zone: zone.identifier, firstDay: today - 1, days: days))
+        for prayer in [Prayer.fajr, .dhuhr] { Self.state.set(.prayed, prayer, on: today) }
+    }
+    #endif
 }
 
 /// The Watch shows the schedule the iPhone or iPad worked out, which reaches it

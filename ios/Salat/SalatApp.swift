@@ -59,10 +59,42 @@ struct SalatApp: App {
     }
 
     #if DEBUG
+    /// The city where the prayer named by SALAT_DEMO_PRAYER is open now and nearest to half over.
+    private func demoCity() -> City {
+        let wanted = ProcessInfo.processInfo.environment["SALAT_DEMO_PRAYER"] ?? "Asr"
+        let cities = [
+            City(name: "Amsterdam", region: "Netherlands", latitude: 52.3676, longitude: 4.9041, zone: "Europe/Amsterdam"),
+            City(name: "London", region: "United Kingdom", latitude: 51.5074, longitude: -0.1278, zone: "Europe/London"),
+            City(name: "Istanbul", region: "Türkiye", latitude: 41.0082, longitude: 28.9784, zone: "Europe/Istanbul"),
+            City(name: "Karachi", region: "Pakistan", latitude: 24.8607, longitude: 67.0011, zone: "Asia/Karachi"),
+            City(name: "Dhaka", region: "Bangladesh", latitude: 23.8103, longitude: 90.4125, zone: "Asia/Dhaka"),
+            City(name: "Kuala Lumpur", region: "Malaysia", latitude: 3.139, longitude: 101.6869, zone: "Asia/Kuala_Lumpur"),
+            City(name: "Tokyo", region: "Japan", latitude: 35.6762, longitude: 139.6503, zone: "Asia/Tokyo"),
+            City(name: "Sydney", region: "Australia", latitude: -33.8688, longitude: 151.2093, zone: "Australia/Sydney"),
+            City(name: "Auckland", region: "New Zealand", latitude: -36.8509, longitude: 174.7645, zone: "Pacific/Auckland"),
+            City(name: "Honolulu", region: "Hawaii, United States", latitude: 21.3069, longitude: -157.8583, zone: "Pacific/Honolulu"),
+            City(name: "Los Angeles", region: "California, United States", latitude: 34.0522, longitude: -118.2437, zone: "America/Los_Angeles"),
+            City(name: "Chicago", region: "Illinois, United States", latitude: 41.8781, longitude: -87.6298, zone: "America/Chicago"),
+            City(name: "Toronto", region: "Canada", latitude: 43.6532, longitude: -79.3832, zone: "America/Toronto"),
+            City(name: "Buenos Aires", region: "Argentina", latitude: -34.6037, longitude: -58.3816, zone: "America/Argentina/Buenos_Aires"),
+            City(name: "Praia", region: "Cape Verde", latitude: 14.933, longitude: -23.5133, zone: "Atlantic/Cape_Verde"),
+        ]
+        let now = Date()
+        func distance(_ city: City) -> Double {
+            let schedule = PrayerCore.cache(now: now, preferences: Preferences(city: city), city: city)
+            guard let window = Moment(now: now, schedule: schedule)?.current?.window, window.prayer.name == wanted,
+                  let start = window.start, let end = window.end else { return 1 }
+            return abs(now.timeIntervalSince(start) / end.timeIntervalSince(start) - 0.5)
+        }
+        return cities.min { distance($0) < distance($1) }!
+    }
+
     /// Launched with SALAT_DEMO set, a fresh install shows a filled-in day. Used for CI screenshots.
     private func seedDemo() {
         guard ProcessInfo.processInfo.environment["SALAT_DEMO"] != nil, state.preferences.city == nil else { return }
-        let city = City(name: "Amsterdam", region: "Netherlands", latitude: 52.3676, longitude: 4.9041, zone: "Europe/Amsterdam")
+        let city = demoCity()
+        // The script that takes the picture sets the clock in the status bar to match.
+        try? city.zone.write(to: URL.documentsDirectory.appending(path: "demo-zone"), atomically: true, encoding: .utf8)
         state.save(Preferences(city: city))
         let day = Clock.civilDay(at: .now, in: city.timeZone)
         // A few weeks of history, with gaps, so the consistency wall and qaza have something to show.
@@ -74,6 +106,7 @@ struct SalatApp: App {
             }
         }
         state.backdate(since: day - 24)
+        circles.showDemo(day: day)
         // Today: everything whose time has passed is prayed, so the open prayer is the one thing left.
         if let moment = Moment(now: .now, schedule: PrayerCore.cache(now: .now, preferences: state.preferences, city: city)) {
             for prayer in Prayer.allCases where PrayerLog.position(prayer, on: day) <= moment.lastEnded {

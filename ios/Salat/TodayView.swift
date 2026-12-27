@@ -38,6 +38,7 @@ struct TodayView: View {
                     .padding(.top, 70)
                 }
             }
+            .defaultScrollAnchor(Self.demo == "circle" ? .bottom : .top)
             .background(Theme.paper)
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {
