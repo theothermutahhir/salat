@@ -38,7 +38,7 @@ struct IntroView: View {
                 }
                 .tag(2)
                 step(prayer: .isha, title: "Where are you?",
-                     text: "Prayer times depend on where you are. With your location, the app sets your city for you and warns you when you travel somewhere the times are different. Your location stays on this device.") {
+                     text: "Prayer times depend on where you are. With your location, the app sets your city for you and warns you when you travel somewhere the times are different.") {
                     Image(systemName: "location.circle.fill").font(.system(size: 84)).foregroundStyle(Theme.sun)
                 }
                 .tag(last)

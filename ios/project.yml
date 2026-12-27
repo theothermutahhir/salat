@@ -64,7 +64,7 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         CKSharingSupported: true
         UIAppFonts: [Jost-Regular.ttf, Jost-Medium.ttf, Jost-SemiBold.ttf]
-        NSLocationWhenInUseUsageDescription: This app checks whether you are still in the city your prayer times are for. Your location stays on this device.
+        NSLocationWhenInUseUsageDescription: Used to work out prayer times and the qibla where you are.
         SalatAppGroup: group.$(SALAT_BUNDLE_ID)
         SalatCloudContainer: iCloud.$(SALAT_BUNDLE_ID)
   SalatWidget:
